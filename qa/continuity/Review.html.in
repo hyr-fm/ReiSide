@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; media-src blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>散步与日常 · 凌波丽 2.0 和 2.0.1 对照</title>
+<style>
+:root{color-scheme:light;--page:#f7f8f9;--bg:#fff;--ink:#213744;--text:#4d6371;--faint:#6c7f8b;--rule:#dde5e9;--accent:#236b70;--pale:#e7f2f0;--sky:#f2f6f9;--line:#c5d7dd}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--page);font:14px/1.6 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button,select,input{font:inherit;color:inherit;cursor:pointer;accent-color:var(--accent);touch-action:manipulation}
+button,select{border:1px solid transparent;background:transparent;line-height:1.4;padding:8px 12px;border-radius:9px;white-space:nowrap}
+button:hover,select:hover{color:var(--accent);background:var(--pale)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+button:disabled{opacity:.45;cursor:default}
+[hidden]{display:none!important}
+.wrap{width:min(1100px,95%);margin:0 auto;padding:clamp(17px,3.5vh,38px) 0 20px}
+header,.row,.line,.actions,.tabs,.wardrobe,.steps,.right,figcaption,.transport,.foot,.settings{display:flex;align-items:center;gap:10px}
+header,.line,figcaption,.foot{justify-content:space-between}
+header{padding:0 3px 18px;gap:18px}
+h1,h2,p,figure{margin:0}
+h1{font-size:clamp(23px,2.25vw,30px);font-weight:600;line-height:1.4;letter-spacing:.08em}
+.sub{font-size:12px;color:var(--faint);letter-spacing:.14em;margin-top:3px}
+.avatar{width:52px;height:52px;border-radius:50%;border:1px solid #dce4e7;background:#e5edf3;position:relative;overflow:hidden;flex-shrink:0}
+.avatar img{position:absolute;width:57px;top:5px;left:50%;transform:translateX(-50%)}
+header .row{gap:15px}
+.version,.num,.stage,.time,output{font-family:"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+.actions{font-size:13px;color:var(--text);gap:16px}
+.version{letter-spacing:.04em}
+.outline{border-color:var(--rule);background:white;display:inline-flex;align-items:center;gap:7px}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;display:block}
+.card{border-radius:20px;border:1px solid var(--rule);background:var(--bg);box-shadow:0 4px 22px #36546b06;overflow:hidden}
+.line{padding:16px 20px;gap:10px;flex-wrap:wrap}
+.tabs{gap:3px;flex-wrap:wrap}
+.tabs button{font-weight:500;padding:9px 17px}
+.tabs button[aria-pressed=true]{color:#fff;background:var(--ink)}
+.settings{gap:14px;color:var(--text);font-size:13px}
+.settings label{display:flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}
+input[type=checkbox]{margin:0;width:15px;height:15px}
+.wardrobe{border-top:1px solid var(--rule);padding:12px 22px;gap:8px;flex-wrap:wrap}
+.wardrobe button{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;color:var(--text);font-size:13px;border:1px solid var(--rule);border-radius:18px}
+.wardrobe button[aria-pressed=true]{color:#175f61;border-color:#80aba9;background:#eff8f6;font-weight:600}
+.dot{height:11px;width:11px;border-radius:50%;border:1px solid #1d3a511e;display:inline-block;flex-shrink:0}
+.panels{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:0 18px}
+figure{border:1px solid #dfe8ee;border-radius:14px;background:var(--sky);overflow:hidden}
+figcaption{padding:13px 16px 0;color:var(--text);letter-spacing:.02em;font-size:13px;gap:4px}
+figcaption b{font-size:15px;color:var(--ink);display:inline-block;margin-right:9px;font-weight:600}
+figure:last-child figcaption b{color:var(--accent)}
+.stage{font-size:12px;padding:2px 10px;border:1px solid #d7e2e8;border-radius:16px;background:#ffffff90;white-space:nowrap}
+canvas{display:block;width:100%;height:clamp(284px,min(31vw,42vh),383px)}
+.status{display:flex;justify-content:space-between;align-items:center;padding:6px 17px 11px;font-size:12px;color:var(--text)}
+.status output{font-weight:600;letter-spacing:.02em}
+figure:last-child .status output{color:var(--accent)}
+#load{color:var(--text);font-size:13px;text-align:center;padding:6px}
+#load.error{color:#924a30;background:#fff4ed;padding:16px}
+.controls{padding:13px 22px 17px}
+.seek{display:flex;align-items:center;gap:13px}
+.time{min-width:108px;white-space:nowrap;color:var(--faint);font-size:13px;text-align:right}
+.time strong{color:var(--ink);font-weight:600}
+#cursor{-webkit-appearance:none;appearance:none;flex:1 1 auto;height:5px;border-radius:10px;margin:14px 0;background:linear-gradient(90deg,var(--accent) var(--pct,0%),#dbe5e9 var(--pct,0%))}
+#cursor::-webkit-slider-thumb{appearance:none;width:15px;height:15px;border:2px solid white;background:var(--accent);border-radius:50%;box-shadow:0 0 0 1px #236b7077}
+#cursor::-moz-range-thumb{width:13px;height:13px;background:var(--accent);border:2px solid white;border-radius:50%}
+.transport{gap:12px;justify-content:space-between;flex-wrap:wrap;margin-top:5px}
+.steps{gap:4px}
+.steps button{padding:9px;display:inline-flex;align-items:center;justify-content:center}
+.steps #play{background:var(--accent);color:white;min-width:92px;gap:7px;padding:10px 15px;border-radius:12px}
+#play:hover{background:#155b5f}
+#play svg{fill:currentColor;stroke:none}
+#rate{padding:7px 8px;border:1px solid var(--rule);font:14px "Segoe UI",sans-serif;margin-left:4px}
+#jumps{display:flex;gap:3px;flex-wrap:wrap}
+#jumps button{color:var(--text);font-size:13px;padding:6px 10px;border-radius:8px}
+#jumps .here{color:var(--accent);background:var(--pale)}
+.note{background:#f9fbfb;padding:13px 23px;border-top:1px solid var(--rule);font-size:13px;line-height:1.85;color:var(--text)}
+.note strong{font-weight:600;color:var(--accent);margin-right:12px}
+.foot{padding:15px 5px;color:var(--faint);font-size:12px;flex-wrap:wrap}
+#album{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:2px 18px 16px;gap:12px}
+.plate{border-radius:13px;overflow:hidden;background:var(--sky);border:1px solid #e2eaf0;padding:10px}
+.plate h2{font-size:14px;font-weight:500;padding:0 4px 6px}
+.pics{display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:2px}
+.photo{position:relative;aspect-ratio:128/212}
+.photo img{position:absolute;display:block}
+.cap{text-align:center;font:12px "Segoe UI",sans-serif;color:var(--faint);border-top:1px solid var(--rule);padding-top:6px}
+.cap:last-child{color:var(--accent);font-weight:600}
+dialog{max-width:min(520px,92%);padding:27px;border:1px solid var(--rule);color:var(--ink);border-radius:20px;box-shadow:0 20px 90px #1a3b5b25}
+dialog::backdrop{background:#172a4060}
+dialog h2{font-size:19px}
+dialog p{color:var(--text);margin:13px 0;line-height:1.9}
+dialog button{margin-left:auto;background:var(--accent);color:white;display:block}
+@media(max-width:940px){.line{padding:10px 14px}.wardrobe{padding:10px 16px}.settings{padding:5px 8px}.tabs button{font-size:13px;padding:8px 12px}canvas{height:31vw;min-height:205px}.transport{gap:8px}.panels{gap:8px;padding:0 12px}#album{grid-template-columns:repeat(3,1fr)}.status{padding:7px 12px 9px}}
+@media(max-width:700px){header{padding-bottom:13px}.wrap{padding-top:14px}.avatar,.actions .version{display:none}.tabs{width:100%;justify-content:space-between;gap:0}.tabs button{padding:8px 6px}.line{padding:9px}.wardrobe{gap:5px;padding:10px}.wardrobe button{font-size:12px;padding:5px 8px}figcaption{font-size:12px;padding:10px 8px 0}figcaption b{font-size:13px;margin-right:5px}.stage{padding:2px 6px}.status{font-size:11px;justify-content:center;gap:4px;flex-wrap:wrap}.settings{padding:0 6px}.transport{justify-content:center}.steps{gap:2px}.controls{padding:7px 12px 13px}.note{padding:11px 14px}.time{min-width:96px}.foot{padding:10px 4px}.shortcut{display:none}#album{grid-template-columns:repeat(2,1fr);padding:2px 10px 10px;gap:8px}#jumps{justify-content:center}#jumps button{font-size:12px;padding:6px}.outline{font-size:12px;padding:7px 10px}}
+@media(max-width:520px){.panels{padding:0 8px;gap:6px}canvas{min-height:138px;height:42vw}.stage{font-size:10px}.status{display:grid;text-align:center}.card{border-radius:15px}#play{min-width:74px!important}.actions svg{display:none}.sub{font-size:11px}.tabs button{font-size:12px}.line{gap:6px}.settings{font-size:12px}#rate{font-size:13px}.plate{padding:5px}.num{font-size:10px}.plate h2{padding:3px 4px}}
+</style>
+<body>
+<div class="wrap">
+<header>
+  <div class="row">
+    <div class="avatar"><img id="face" alt=""></div>
+    <div><h1>散步与日常</h1><p class="sub">凌波丽 · 桌面陪伴</p></div>
+  </div>
+  <div class="actions"><span class="version">2.0　→　2.0.1</span>
+    <button class="outline" id="show"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v.5"/></svg>对照说明</button>
+  </div>
+</header>
+<main class="card">
+  <div class="line">
+    <nav class="tabs" id="tabs" aria-label="选择场景"></nav>
+    <div class="settings" id="settings">
+      <label><input id="follow" type="checkbox">人物居中</label>
+      <label><input id="guides" type="checkbox">文字与落脚参考线</label>
+    </div>
+  </div>
+  <div class="wardrobe" id="wardrobe" role="group" aria-label="选择外观"></div>
+  <div id="viewer">
+    <div class="panels">
+      <figure>
+        <figcaption><span><b>修复前</b><span class="num">2.0</span></span><span class="stage" id="s0">托腮</span></figcaption>
+        <canvas aria-label="2.0 原版画面" id="c0"></canvas>
+        <div class="status"><span>同一句文字的高度变化</span><output id="o0"></output></div>
+      </figure>
+      <figure>
+        <figcaption><span><b>修复后</b><span class="num">2.0.1</span></span><span class="stage" id="s1">托腮</span></figcaption>
+        <canvas aria-label="2.0.1 修复画面" id="c1"></canvas>
+        <div class="status"><span>同一句文字的高度变化</span><output id="o1"></output></div>
+      </figure>
+    </div>
+    <div id="load" role="status" hidden>正在准备画面…</div>
+    <div class="controls">
+      <div class="seek">
+        <input type="range" id="cursor" aria-label="回放进度" min="0" max="504" value="0" step="1">
+        <div class="time"><strong id="now">0.00</strong> / <span id="duration">16.16</span> s</div>
+      </div>
+      <div class="transport">
+        <div class="steps">
+          <button id="play" type="button"></button>
+          <button id="first" aria-label="从头播放" title="从头播放"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M3.8 9A9 9 0 1 1 4 16"/></svg></button>
+          <button id="prev" aria-label="上一帧" title="上一帧（←）"><svg viewBox="0 0 24 24"><path d="M5 5v14M18 5 8 12l10 7z"/></svg></button>
+          <button id="next" aria-label="下一帧" title="下一帧（→）"><svg viewBox="0 0 24 24"><path d="M19 5v14M6 5l10 7-10 7z"/></svg></button>
+          <select id="rate" aria-label="速度" title="速度"><option value="1">1 ×</option><option value="0.5">0.5 ×</option><option value="0.25">0.25 ×</option></select>
+        </div>
+        <div id="jumps" role="group" aria-label="跳到片段"></div>
+      </div>
+    </div>
+  </div>
+  <div id="album" hidden></div>
+  <div class="note"><strong id="focusLabel"></strong><span id="hint"></span></div>
+</main>
+<footer class="foot"><span>本地程序逐帧采样　·　每帧 32 毫秒　·　可离线查看</span><span class="shortcut">空格播放或暂停　　← → 逐帧</span></footer>
+</div>
+<dialog id="about">
+  <h2>怎么看这两组画面</h2>
+  <p>两版程序都使用离线测试档案，按相同的路线、速度和模拟时钟运行。整段散步按转身时刻对齐。2.0.1 会提前起身，2.0 则直接切换姿势。中途坐下的指令在同一帧发出。抱膝片段固定了散步结束时的随机选择，随后让她再次起身。</p>
+  <p>回放用程序绘制的实际画面合成。人物使用视频压缩，气泡逐帧保留原始图像和显示坐标。这里没有录制你的桌面。浏览器缩放和屏幕刷新率会影响观感。</p>
+  <p>高度变化取整句显示期间文字上沿最高与最低位置的差。单位为 Windows 逻辑像素，100% 显示缩放时约等于一个屏幕像素。参考线标出新版文字的初始上沿和脚底基准。居中查看时会暂时去掉两版的水平位移。</p>
+  <p>装扮对照中同一格左侧为 2.0，右侧为 2.0.1。晚安抱枕统一使用居家绿裙。</p>
+  <button id="closeAbout">知道了</button>
+</dialog>
+<video id="film" playsinline muted preload="auto" hidden></video>
+<script id="records" type="application/json"><!--CAPTURES--></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const {looks,photos,glyphs}=JSON.parse($('records').textContent);
+$('records').remove();
+const stages={desk:'托腮',read:'读书',rise:'起身',out:'转向',walk:'散步',pause:'停步',turn:'转身',close:'收脚',seat:'坐下',knees:'抱膝'};
+const scenes={
+ trip:['整段散步','看步子和裙摆','起身后向右慢走，停一会儿再走。试试在「边走边说」处切换到半速，观察发梢、肩线和支撑脚。',[['起身',12],['边走边说',71],['停步',190],['再出发',263],['转身坐下',410]]],
+ stop:['中途坐下','看她怎么停下','向左走到一半，点「就在这里坐下」。文字出现后，观察脚下的位置和她收脚、转身、落座的顺序。',[['向左走',12],['叫停',46],['转身',57],['落座',74]]],
+ floor:['抱膝起坐','看重心怎样放低','这次她自己选了抱膝。留意她怎样弯腰、屈膝坐到地上，等一会儿再起身。可以在「屈膝」处暂停，按方向键逐帧看。',[['走近',2],['转身',32],['屈膝',70],['坐稳',92],['再起身',120]]],
+ read:['读书翻页','看同一句话','打开参考线，留意文字上沿的位置。翻页、眨眼和呼吸都保留下来，文字停在同一高度。',[['翻页前',3],['翻页',26],['眨眼',77],['呼吸',120]]],
+ album:['装扮对照','同一套衣服','每一格左侧是 2.0，右侧是 2.0.1。以站姿对照衣长、袜高与颜色，以托腮和读书对照脸型与笔触。晚安统一穿居家绿裙。']
+};
+const names=['蓝白校服','白色驾驶服','针织衫与绿裙','深色大衣与围巾','牛角扣大衣 · 戴帽','牛角扣大衣 · 放下帽子'];
+const colors=['#7287a9','#edf0f5','#69735b','#504c52','#e3c8b0','linear-gradient(#9baecc 50%,#e3c8b0 50%)'];
+const plateNames={stand:'自然站立',walk:'迈步',turn:'回身正面',aside:'侧头看',stretch:'伸懒腰',wave:'挥手',desk:'桌边托腮',read:'静静读书',knees:'抱膝发呆',drink:'喝水',sleep:'伏桌睡觉',pillow:'晚安抱枕'};
+const step=.032,video=$('film'),cursor=$('cursor'),rate=$('rate'),controls=$('play');
+const pauseIcon='<svg viewBox="0 0 20 20"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg>';
+const playIcon='<svg viewBox="0 0 20 20"><path d="M4 2.5 17 10 4 17.5Z"/></svg>';
+let scene='trip',look=2,frame=0,url='',ticket=0,clip=null,firstTop=0,playing=false,ready=false,end=false;
+let glyphImages=new Map(),callback=0,raf=0,wasPlaying=false;
+const canvas=[$('c0'),$('c1')];
+const ctx=canvas.map(c=>c.getContext('2d',{alpha:false}));
+const surface=document.createElement('canvas');surface.width=512;surface.height=380;
+const buffer=surface.getContext('2d',{alpha:false,willReadFrequently:true});
+function updatePlay(){
+ controls.innerHTML=playing?pauseIcon+'暂停':playIcon+(end?'重播':'播放');
+ controls.setAttribute('aria-label',controls.textContent);
+}
+function photoUrl(n){return 'data:image/webp;base64,'+photos[n][5]}
+function buttons(id,options,onclick){
+ for(const [key,label] of options){
+  const el=document.createElement('button');el.type='button';el.dataset.k=key;el.textContent=label;
+  if(id==='wardrobe'){
+    const dot=document.createElement('span');dot.className='dot';dot.style.background=colors[key];el.prepend(dot);
+  }
+  el.onclick=()=>onclick(key);$(id).append(el);
+ }
+}
+function choice(id,value){
+ for(const el of $(id).children)el.setAttribute('aria-pressed',String(el.dataset.k===String(value)));
+}
+function showAlbum(){
+ const fragment=document.createDocumentFragment();
+ for(const [pose,title] of Object.entries(plateNames)){
+   const element=document.createElement('section');element.className='plate';
+   const label=document.createElement('h2');label.textContent=title;element.append(label);
+   const pics=document.createElement('div');pics.className='pics';
+   for(let b=0;b<2;b++){
+     const index=looks[look].album[b][pose];
+     const [left,top,w,h,z]=photos[index];
+     const box=document.createElement('div');box.className='photo';
+     const im=new Image();im.alt=names[look]+' · '+title+' · '+(b?'2.0.1':'2.0');
+     im.src=photoUrl(index);im.style.cssText='width:'+w*100/(128*z)+'%;left:'+left*100/(128*z)+'%;top:'+top*100/(212*z)+'%';
+     box.append(im);pics.append(box);
+   }
+   for(const version of ['2.0','2.0.1']){
+     const tag=document.createElement('div');tag.className='cap';tag.textContent=version;pics.append(tag);
+   }
+   element.append(pics);fragment.append(element);
+ }
+ $('album').replaceChildren(fragment);
+}
+function resize(){
+ for(const c of canvas){
+   const w=Math.max(1,Math.round(c.clientWidth*devicePixelRatio)),h=Math.max(1,Math.round(c.clientHeight*devicePixelRatio));
+   if(c.width!==w)c.width=w;if(c.height!==h)c.height=h;
+ }
+ if(ready)draw(frame);
+}
+function draw(n){
+ if(!ready||!clip||scene==='album'||video.readyState<2)return;
+ frame=Math.min(clip.events.length-1,Math.max(0,n));
+ buffer.drawImage(video,0,0);
+ const bg=buffer.getImageData(14,26,1,1).data;
+ const base='rgb('+bg[0]+','+bg[1]+','+bg[2]+')';
+ const pair=clip.events[frame];
+ for(let b=0;b<2;b++){
+   const g=ctx[b],W=canvas[b].width,H=canvas[b].height;
+   const [offset,phase,textY,id]=pair[b];
+   const fixed=$('follow').checked;
+   const scale=Math.min(W/(scene==='trip'&&!fixed?374:218),H/(scene==='read'?207:238));
+   const origin=scene==='trip'?-96:scene==='stop'?6.5:scene==='floor'?-192:0;
+   const mx=Math.round(W/2+(fixed?0:offset+origin)*scale);
+   const floor=Math.round(H-12*scale);
+   const left=Math.round(mx-64*scale),top=Math.round(floor-187*scale);
+   g.fillStyle=base;g.fillRect(0,0,W,H);
+   g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+   g.drawImage(surface,256*b,0,256,380,left,top,Math.round(128*scale),Math.round(190*scale));
+   if(id>=0&&glyphImages.has(id)){
+     const [x,y,w,h]=glyphs[id];
+     g.drawImage(glyphImages.get(id),Math.round(mx+(x/2-83)*scale),Math.round(floor+(y/2-279)*scale),
+       Math.round(w/2*scale),Math.round(h/2*scale));
+   }
+   if($('guides').checked){
+     g.save();g.lineWidth=Math.max(1,Math.round(devicePixelRatio));
+     g.setLineDash([4*devicePixelRatio,4*devicePixelRatio]);g.strokeStyle='#4d838d80';
+     for(const y of [floor+1,Math.round(floor+(firstTop-279)*scale)]){
+       g.beginPath();g.moveTo(0,y+.5);g.lineTo(W,y+.5);g.stroke();
+     }
+     if(scene==='trip'&&!fixed){
+       g.strokeStyle='#77909c80';
+       g.setLineDash([]);
+       for(let i=-4;i<=4;i++){
+         const x=Math.round(W/2+i*24*scale)+.5;
+         g.beginPath();g.moveTo(x,floor+2);g.lineTo(x,floor+6*scale);g.stroke();
+       }
+     }
+     g.restore();
+   }
+   $('s'+b).textContent=stages[phase]||phase;
+ }
+ cursor.value=String(frame);
+ cursor.style.setProperty('--pct',(100*frame/(clip.events.length-1))+'%');
+ $('now').textContent=((end?frame+1:frame)*step).toFixed(2);
+ cursor.setAttribute('aria-valuetext','第 '+(frame+1)+' 帧，共 '+clip.events.length+' 帧');
+ let active=0;
+ const buttons=$('jumps').children;
+ for(let i=0;i<buttons.length;i++)if(frame>=Number(buttons[i].dataset.k))active=i;
+ for(let i=0;i<buttons.length;i++)buttons[i].classList.toggle('here',i===active);
+}
+function frameAt(t){return Math.min(clip.events.length-1,Math.floor((t+.0006)/step))}
+function cancelUpdates(){
+ if(callback&&video.cancelVideoFrameCallback)video.cancelVideoFrameCallback(callback);
+ if(raf)cancelAnimationFrame(raf);
+ callback=raf=0;
+}
+function schedule(){
+ cancelUpdates();
+ const key=ticket;
+ if(!ready||!playing)return;
+ if(video.requestVideoFrameCallback){
+   callback=video.requestVideoFrameCallback((_,meta)=>{
+     if(key!==ticket||!playing||!ready)return;
+     draw(frameAt(meta.mediaTime));schedule();
+   });
+ }else{
+   raf=requestAnimationFrame(()=>{
+     if(key!==ticket||!playing||!ready)return;
+     draw(frameAt(video.currentTime));schedule();
+   });
+ }
+}
+
+
+function pause(){
+ playing=false;video.pause();cancelUpdates();updatePlay();
+}
+function seek(target,stop=true){
+ if(!ready)return;
+ if(stop)pause();
+ end=false;
+ const n=Math.min(clip.events.length-1,Math.max(0,target));
+ frame=n;
+ video.currentTime=(n+.2)*step;
+ cursor.value=String(n);cursor.style.setProperty('--pct',100*n/(clip.events.length-1)+'%');
+ $('now').textContent=(n*step).toFixed(2);
+ updatePlay();
+}
+async function play(){
+ if(!ready)return;
+ if(end||frame===clip.events.length-1)seek(0,false);
+ const key=ticket;
+ playing=true;end=false;updatePlay();
+ try{await video.play();if(playing&&ticket===key)schedule()}
+ catch(e){if(ticket===key){playing=false;updatePlay()}}
+}
+function toggle(){if(playing)pause();else play()}
+video.addEventListener('seeked',()=>{
+ if(ready&&!video.seeking){draw(frameAt(video.currentTime));if(playing)schedule()}
+});
+video.addEventListener('ended',()=>{
+ if(!ready)return;
+ playing=false;end=true;cancelUpdates();draw(clip.events.length-1);updatePlay();
+});
+function stopLoading(){
+ ready=false;pause();end=false;
+ video.onloadeddata=video.onerror=null;
+ video.removeAttribute('src');video.load();
+ if(url){URL.revokeObjectURL(url);url=''}
+}
+function fail(){
+ $('load').hidden=false;$('load').className='error';
+ $('load').textContent='这次未能解码回放。请用新版 Edge 或 Chrome 打开本地文件。装扮对照可以单独查看。';
+ pause();
+}
+async function select(next,wear,autostart){
+ const key=++ticket;
+ const preserve=next===scene&&wear!==look&&scene!=='album';
+ let at=preserve?frame:0;
+ stopLoading();frame=at;look=wear;scene=next;
+ choice('tabs',scene);choice('wardrobe',look);
+ $('face').src=photoUrl(looks[look].album[1].stand);
+ $('focusLabel').textContent=scenes[scene][1];$('hint').textContent=scenes[scene][2];
+ $('viewer').hidden=$('settings').hidden=scene==='album';
+ $('album').hidden=scene!=='album';
+ if(scene==='album'){showAlbum();return}
+ $('load').className='';$('load').textContent='正在准备画面…';$('load').hidden=true;
+ setTimeout(()=>{if(key===ticket&&!ready)$('load').hidden=false},350);
+ controls.disabled=true;cursor.disabled=true;
+ clip=looks[look][scene];firstTop=clip.events.find(p=>p[1][2]>=0)[1][2];
+ cursor.max=String(clip.events.length-1);
+ $('duration').textContent=(clip.events.length*step).toFixed(2);
+ $('jumps').replaceChildren();
+ buttons('jumps',scenes[scene][3].map(([name,n])=>[n,name]),n=>seek(n));
+ for(let b=0;b<2;b++){
+   const positions=clip.events.map(p=>p[b][2]).filter(y=>y>=0);
+   const delta=Math.max(...positions)-Math.min(...positions);
+   $('o'+b).textContent=delta.toFixed(2)+' 逻辑像素';
+ }
+ resize();
+ const needed=new Set(clip.events.flat().map(e=>e[3]).filter(n=>n>=0));
+ try{
+   const images=new Map();
+   const glyphLoads=Array.from(needed).map(async id=>{
+     const im=new Image();im.src='data:image/png;base64,'+glyphs[id][4];await im.decode();images.set(id,im);
+   });
+   const contents=atob(clip.video),bytes=new Uint8Array(contents.length);
+   for(let i=0;i<bytes.length;i++)bytes[i]=contents.charCodeAt(i);
+   url=URL.createObjectURL(new Blob([bytes],{type:'video/webm'}));
+   const movie=new Promise((resolve,reject)=>{
+     video.onloadeddata=resolve;video.onerror=()=>reject(new Error('Video decode failed'));
+   });
+   video.src=url;video.playbackRate=Number(rate.value);
+   await Promise.all([movie,...glyphLoads]);
+   if(key!==ticket)return;
+   glyphImages=images;video.playbackRate=Number(rate.value);ready=true;controls.disabled=cursor.disabled=false;
+   $('load').hidden=true;
+   if(at>0)seek(at,false);else draw(0);
+   if(autostart)play();else updatePlay();
+ }catch(e){if(key===ticket){console.error(e);fail()}}
+}
+buttons('tabs',Object.entries(scenes).map(([k,v])=>[k,v[0]]),s=>{
+ if(s!==scene)select(s,look,!matchMedia('(prefers-reduced-motion: reduce)').matches);
+});
+buttons('wardrobe',names.map((n,i)=>[i,n]),n=>{
+ if(n!==look)select(scene,n,playing);
+});
+controls.onclick=toggle;
+$('first').onclick=()=>{seek(0);play()};
+$('prev').onclick=()=>seek(frame-1);
+$('next').onclick=()=>seek(frame+1);
+cursor.oninput=()=>seek(Number(cursor.value));
+rate.onchange=()=>{video.playbackRate=Number(rate.value)};
+$('guides').onchange=$('follow').onchange=()=>draw(frame);
+$('closeAbout').onclick=()=>$('about').close();
+$('show').onclick=()=>{wasPlaying=playing;pause();$('about').showModal()};
+$('about').onclose=()=>{if(wasPlaying)play()};
+document.addEventListener('keydown',e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey||$('about').open||scene==='album'||!ready)return;
+ if(e.target.tagName==='SELECT')return;
+ if(e.code==='Space'&&e.target.tagName!=='BUTTON'&&e.target.type!=='checkbox'){e.preventDefault();toggle()}
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();seek(frame+(e.key==='ArrowLeft'?-1:1))}
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)pause()});
+window.addEventListener('resize',resize);
+select('trip',2,!matchMedia('(prefers-reduced-motion: reduce)').matches);
+</script>
+</body>
+</html>

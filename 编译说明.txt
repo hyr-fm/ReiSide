@@ -1,0 +1,51 @@
+﻿凌波丽桌宠 2.0.1　编译与自测
+
+生成正式版
+  使用 64 位 Windows 10 或 11 与 .NET Framework 4.8。完整解压源码，在源码目录打开 PowerShell。
+  运行 .\build.ps1，程序写入 dist-v2.0.1\凌波丽桌宠.exe。默认输出目录与 2.0 分开。
+  可以用 .\build.ps1 -Destination local-build 指定项目内的其他输出目录。
+  编译器使用系统的 Framework64\v4.0.30319\csc.exe，资源已经放进 EXE。正常编译无需联网或 Node.js。
+  先从托盘退出正在使用的旧版，等两秒，再打开新版。正式版共用 %APPDATA%\ReiCompanion 和单实例标识。
+  .\build.ps1 -Playtest -Destination dist-trial 会编译另外的试玩程序，沿用 2.0 试玩目录。这一方式不适合测试正式版升级。
+
+资源
+  编译前会校对 art\stroll.sha256 中的 30 张原始图集和 art\continuity.sha256 中的 38 张校准图集。
+  art\continuity 中包含六套侧身分层、转身、侧看、坐凳和抱膝起坐图，另有两张大衣站姿。原始参考图集另存，方便复核。
+  只需编译时请保留上述文件。重新校准可在源码副本运行 .\qa\continuity\Bake.ps1，它会重写校准图及其校验清单。
+  修改图集后请检查领口、脸、肩线、袖长、裙摆与袜高，检查转向和起坐，再执行下方的验证。
+
+隔离自测
+  在源码目录执行以下四行命令。测试程序使用虚构资料和新建的工作目录。不要把个人数据目录设为工作目录。
+
+  $out = New-Item -ItemType Directory -Path ("qa-" + [Guid]::NewGuid().ToString("N"))
+  $exe = (Resolve-Path -LiteralPath ".\dist-v2.0.1\凌波丽桌宠.exe").Path
+  $p = Start-Process -FilePath $exe -WorkingDirectory $out.FullName -ArgumentList "--test" -Wait -PassThru -WindowStyle Hidden
+  $p.ExitCode
+
+  成功时返回 0，自测目录里有 test-ok.txt、动作与表情检查图、换装与互动预览。失败时查看 test-failed.txt。
+  .\check.ps1 -Path .\art\tilt0.png -Threshold 73 可以查看四格图集的透明边界。
+
+单项验证
+  在上面设置了 $exe 的窗口中运行。各脚本在自己的测试目录中写入结果。
+  .\qa\stroll-faces\CheckStride.ps1 -InputExe $exe
+  .\qa\continuity\Run.ps1 -Label verify -Test Speech -InputExe $exe
+  .\qa\continuity\Run.ps1 -Label verify -Test Range -InputExe $exe
+  .\qa\continuity\Run.ps1 -Label verify -Test Practice -InputExe $exe
+  .\qa\continuity\Run.ps1 -Label verify -Test Experience -InputExe $exe
+  .\qa\desk-stability\Run.ps1 -InputExe $exe
+  .\qa\desk-loop\check-stroke.ps1
+  .\qa\quiet-chat\check-touch.ps1
+  .\qa\quiet-pixels\Check.ps1 -InputExe $exe
+  .\qa\quiet-pixels\Check.ps1 -InputExe $exe -Overlay -Label sleep
+
+回放与报告
+  直接查看分享包里的两个 HTML 文件只需 Edge 或 Chrome，无需联网。
+  重新录制需要另备 2.0 正式版 EXE、Node.js、sharp、playwright 与本机 Microsoft Edge。
+  运行 .\qa\continuity\BuildReview.ps1 -PreviousExe $old -InputExe $exe -Check
+  运行前把 $old 设为单独保存的 2.0 正式版路径。如何复现跨版测试和核对散步回放见 qa\continuity\README.md。
+  回放使用录制时的实际程序摘要。重新编译即使源码相同，EXE 的摘要也可能改变。请用新文件重新录制。
+
+资料边界
+  打包时请单独选择程序、说明、预览图和对照文件。不要分发设置、密钥、聊天档案、测试目录或个人参考图。
+  CREDITS.txt 随程序嵌入，在「设置 → 关于」中显示。2.0.1 的轮廓、颜色、关节和动作调整见校准工具及源码。
+  角色、原作和参考图的权利归相应权利人。

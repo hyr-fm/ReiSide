@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>凌波丽 2.0.1 · AI 试玩手记</title>
+<style>
+:root{color-scheme:light;--paper:#fcfcfa;--ink:#203b48;--body:#394f5a;--quiet:#647985;--teal:#236769;--tint:#e6f1ed;--line:#dce5e5}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;color:var(--body);background:var(--paper);font:16px/1.95 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif}
+main,header,footer{width:min(94%,930px);margin:auto}
+h1,h2,h3,p,figure{margin:0}
+h1,h2,h3,strong{color:var(--ink)}
+h1,h2,h3{line-height:1.45;font-weight:600;text-wrap:balance}
+header,nav,.links,.hero,.row,.labels,footer{display:flex;align-items:center}
+header,footer{justify-content:space-between;padding:23px 2px;color:var(--quiet);font-size:14px;gap:12px}
+header b{color:var(--ink);font-size:16px;letter-spacing:.07em}
+a{color:var(--teal);text-decoration:none}
+a:hover{text-decoration:underline;text-underline-offset:4px}
+nav,.links{gap:18px;flex-wrap:wrap}
+nav a{font-size:13px}
+.jump{border:1px solid #bad3d2;border-radius:30px;padding:5px 16px;display:inline-block;font-weight:600;font-size:13px;white-space:nowrap}
+.hero{padding:36px 46px;gap:32px;justify-content:space-between;background:linear-gradient(126deg,#e4eff0,#f0f4f4 62%,#e3ebe7);border-radius:22px;overflow:hidden}
+.hero>div{max-width:620px}
+.eyebrow{font-size:13px;color:var(--teal);letter-spacing:.14em;font-weight:600;line-height:1.5}
+h1{margin:11px 0 14px;font-size:clamp(28px,4vw,42px);font-family:"Songti SC","SimSun",serif;letter-spacing:.02em}
+.hero p{font-size:16px;max-width:590px}
+.hero img{width:138px;max-height:238px;object-fit:contain;flex-shrink:0;filter:drop-shadow(0 11px 16px #172b370d)}
+.small,.caption,figcaption{color:var(--quiet);font-size:13px;line-height:1.85}
+.small{padding:15px 5px 0}
+article{padding:38px 6px;border-bottom:1px solid var(--line)}
+article:last-child{border:0}
+h2{font-size:25px;letter-spacing:.02em;margin:6px 0 16px}
+h3{font-size:18px;margin:20px 0 7px}
+p+p{margin-top:10px}
+.grid{display:grid;gap:18px;grid-template-columns:1fr 1fr}
+article figure{border-radius:16px;border:1px solid #e0e9ec;background:#f1f5f7;padding:16px 12px}
+.look{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;align-items:end}
+.look>div{text-align:center;color:var(--quiet);font-size:12px;line-height:1.6}
+.look .current{font-weight:600;color:var(--teal)}
+.look img{display:block;margin:0 auto 10px;max-width:100%;height:clamp(155px,20vw,225px);object-fit:contain;object-position:bottom}
+figcaption{margin:12px 4px 0;color:var(--body)}
+ul{padding:0 0 0 1.25em;margin:19px 0 0}
+li{padding-left:5px;margin:8px 0}
+li::marker{color:#467d81}
+.call{margin-top:19px;padding:14px 19px;background:#edf4f1;color:#33585a;border-radius:10px;line-height:1.8}
+.call strong{color:var(--teal);margin-right:9px}
+.timeline{margin:18px 0 12px;background:white;border:1px solid var(--line);border-radius:15px;padding:10px 21px}
+.row{align-items:baseline;gap:21px;padding:13px 0;line-height:1.85}
+.row+.row{border-top:1px solid #e9eeee}
+time{font:600 14px/1.9 "Microsoft YaHei UI",sans-serif;color:#417a7f;flex:0 0 92px;font-variant-numeric:tabular-nums}
+.row b{color:var(--ink)}
+.quote{background:#f3f5f5;padding:17px 20px;margin-top:14px;border-left:3px solid #8eafb7;border-radius:0 9px 9px 0}
+.graph{margin:15px 0 19px;display:grid;gap:12px;grid-template-columns:1fr 1fr}
+.count{padding:16px 20px;background:#f1f5f5;border-radius:14px;font-size:14px;color:var(--body)}
+.count b{font:600 23px/1.2 "Segoe UI",sans-serif;color:var(--teal);display:block;margin:7px 0}
+.dots{display:grid;grid-template-columns:repeat(16,1fr);gap:4px;max-width:360px;margin:12px 0}
+.dots i{height:12px;border-radius:3px;background:#4f8486}
+.focus i{background:#d3dfdf}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin:20px 0}
+.box{padding:18px 21px;background:white;border:1px solid var(--line);border-radius:13px}
+.box h3{margin:0 0 9px;font-size:17px}
+.box p{font-size:15px;line-height:1.9}
+details{margin:16px 0;border:1px solid var(--line);border-radius:13px;padding:14px 19px;background:white}
+summary{cursor:pointer;color:var(--ink);font-weight:600}
+summary:focus-visible,a:focus-visible{outline:2px solid var(--teal);outline-offset:4px}
+table{width:100%;border-spacing:0;margin:12px 0 15px;font-size:14px;line-height:1.6}
+th,td{padding:11px 10px;text-align:left;border-bottom:1px solid #e6ecec;vertical-align:top}
+th{background:#f2f6f6;color:var(--body)}
+td:last-child{color:var(--teal);font-weight:600}
+td:nth-child(2),td:nth-child(3){font-variant-numeric:tabular-nums;width:21%}
+code{font:12px/1.7 Consolas,monospace;overflow-wrap:anywhere}
+footer{border-top:1px solid var(--line);font-size:13px;padding-bottom:34px;flex-wrap:wrap}
+@media(max-width:690px){
+ body{font-size:15px;line-height:1.85}
+ header{padding:17px 2px}nav a:not(.jump){display:none}
+ .hero{padding:24px 21px;gap:8px;align-items:center}
+ .hero img{width:19%;min-width:55px}.hero p{font-size:14px}
+ .hero h1{font-size:26px}
+ article{padding:26px 4px}h2{font-size:21px}
+ .grid,.cards{grid-template-columns:1fr;gap:12px}
+ .look img{height:200px}
+ time{flex-basis:72px;font-size:13px}.row{gap:10px}.timeline{padding:5px 13px}
+ .count{padding:13px}.graph{gap:9px}
+ .dots{gap:2px}.dots i{height:8px;border-radius:2px}
+ th,td{font-size:12px;padding:9px 4px}
+ details{padding:12px 10px}
+ .jump{padding:4px 11px}
+}
+@media print{body{font-size:11pt;background:white}nav,.jump{display:none}article,header,footer{padding:14px 0}figure,.timeline,.box,li,.call,table,h3{break-inside:avoid}h2,h3{break-after:avoid}details>*,details[open]>*{display:block}table{display:table!important}header,main,footer{width:100%}}
+</style>
+<body>
+<header><b>凌波丽 · 2.0.1</b><nav><a href="#changes">修复对照</a><a href="#ideas">试玩发现</a><a href="#evidence">验证记录</a><a class="jump" href="散步与日常对照.html">打开前后回放 ↗</a></nav></header>
+<main>
+<section class="hero">
+  <div><div class="eyebrow">桌面陪伴　/　AI 试玩手记</div>
+  <h1>停笔四秒，她就动身了</h1>
+  <p>我模拟了一次写作停顿。连续打字半小时后，停下来想想下一句。第 4 秒，她从读书切到散步。两版各试了 32 组日程，结果都一样。</p>
+  <p><strong>我最想为她保留的，是能在我停顿时继续看自己的书。</strong></p>
+  </div><img src="{{read}}" alt="她穿着针织衫与绿裙，坐在凳子上读书">
+</section>
+<p class="small">本次对比 2.0 正式版和 2.0.1。只改了散步、气泡与同套装扮。下文关于关心时机、隐私和日常记忆的建议尚未写入程序。</p>
+<article id="changes">
+ <div class="eyebrow">01　已完成</div>
+ <h2>走动时，还能认出刚才读书的她</h2>
+ <div class="grid">
+ <figure>
+  <div class="look"><div><img src="{{knitStand}}" alt="绿裙的站姿参考">2.0 站姿</div><div><img src="{{knitBefore}}" alt="原版步行时裙子较短">2.0 迈步</div><div class="current"><img src="{{knitAfter}}" alt="新版步行保留长绿裙">2.0.1 迈步</div></div>
+  <figcaption>针织衫的袖口、深绿色裙摆和浅袜在走路时延续站姿的穿搭。裙摆仍随步子轻摆。</figcaption>
+ </figure>
+ <figure>
+  <div class="look"><div><img src="{{coatStand}}" alt="牛角扣大衣的站姿参考">2.0 站姿</div><div><img src="{{coatBefore}}" alt="原版浅色连裤袜">2.0 迈步</div><div class="current"><img src="{{coatAfter}}" alt="新版深棕色连裤袜与鞋子">2.0.1 迈步</div></div>
+  <figcaption>戴帽与放下帽子共用大衣的衣长和色调。按托腮与读书图复核了发色、脸形、线条和衣料纹理。</figcaption>
+ </figure>
+ </div>
+ <ul>
+  <li><strong>散步。</strong>侧身只画一张脸和一个躯干。按实际走过的距离调节腿、鞋和手臂，落地的脚留在原位。中途叫停时先收脚，再转身坐下。有时她会自己选抱膝，这时用五个姿势逐步坐到地上，起身时再反向播放。</li>
+  <li><strong>气泡。</strong>同一句话随窗口左右移动。呼吸、迈步、眨眼和翻页时，字和边框保持原来的高度。起身或伸展先留出空间。若临时动作仍可能挡住脸，整句最多上移一次。</li>
+  <li><strong>装扮。</strong>五套衣服共六种外观，牛角扣大衣有戴帽、放下帽子两种状态。晚安抱枕仍统一穿居家绿裙，之后恢复原选择。</li>
+ </ul>
+ <div class="call"><strong>推荐看法</strong>在回放里选「针织衫与绿裙」，点「边走边说」，打开「人物居中」和参考线，以 0.5 倍播放。再取消居中，观察脚底落点。<a href="散步与日常对照.html">打开回放 ↗</a></div>
+</article>
+
+<article id="ideas">
+ <div class="eyebrow">02　试玩发现 · 两版表现相同</div>
+ <h2>她记住了昨天，也需要听见今天</h2>
+ <p>我用虚构昵称「小满」和本地聊天档案，留下「今天有点累」和「喜欢桂花乌龙」两条信息。把测试记录的日期移到前一天，重新打开后，她认出了昵称、茶的偏好和昨天的心情。我又用另一份虚构档案「阿梨」模拟了一个先告诉她近况的早晨。</p>
+ <div class="timeline">
+  <div class="row"><time>早晨 A</time><div>我打开桌宠，持续打字。她先说「小满，早。今天也慢慢来。」</div></div>
+  <div class="row"><time>第 32 秒</time><div>她从托腮切到倾听，气泡写着「昨天你说有些累。今天好些了吗？」此时我仍在打字。持续输入超过 35 秒，程序才开始把这段时间视作忙碌。</div></div>
+  <div class="row"><time>随后聊天</time><div>我输入「早安」。她又问「小满，昨天你说有点累。今天好些了吗？」前一次气泡问候没有被聊天里的问候逻辑识别。</div></div>
+  <div class="row"><time>早晨 B</time><div>这回我主动在第 6 秒告诉她「今天已经好多了」。她回应「……那就好。慢一点也没关系。」</div></div>
+  <div class="row"><time>第 32 秒</time><div><b>尽管刚得到回答，她仍然问我今天好些了吗。</b>这次没有重启程序，也没有重置状态。另测当天保存后重开，桌面问候本身的去重是有效的。</div></div>
+ </div>
+ <h3>优先让一件关心有个结束</h3>
+ <p>让聊天和桌面共享「还想问候」「已经问过」「用户说好多了」「今天先不提」这件事的进度。工作中先等。到了真正空闲的时刻，气泡一句「今天好些了吗？」就够了。用户不回，她继续看书。用户已经说清近况，就把这件事放下。</p>
+ <div class="quote"><strong>下次验收</strong>　连续输入时不打断。空闲后最多问一次。桌面已经问过，在聊天里说「早安」不会又被追问。先说「好多了」时，两处都不再询问旧话题。</div>
+ <h3>关心也有公开和私下之分</h3>
+ <p>我问她记不记得我的喜好，她能回答「我记得，你说过『喜欢桂花乌龙』。」这在聊天里很自然。当前程序也会把聊天回复的开头带到桌面，短回复可能整句显示。屏幕共享时，它也可能带出名字、经历或原话。</p>
+ <p><strong>建议</strong>　窗口内保留具体回应。桌面上用一个点头或「嗯，我记得。」就好。用户设置的提醒照常出现。单靠截短字数无法判断内容是否私密。</p>
+</article>
+<article>
+ <div class="eyebrow">03　工作时的分寸</div>
+ <h2>留一点时间给还没写完的下一句</h2>
+ <p>我把同一段工作跑了两遍。都在上午，持续输入 30 分钟后停 4 秒，关闭喝水和休息提醒。每个版本用 32 个随机种子重复。下面每个小格是一组日程，深色代表已经进入散步状态。</p>
+ <div class="graph">
+  <div class="count">普通陪伴下停笔 4 秒<b>32 / 32</b><div class="dots" aria-hidden="true">{{dots}}</div>所有日程都在这时开始散步</div>
+  <div class="count">45 分钟专注中停笔 4 秒<b>0 / 32</b><div class="dots focus" aria-hidden="true">{{dots}}</div>她继续安静读书</div>
+ </div>
+ <p>普通陪伴时，默认散步间隔为 10 到 20 分钟。忙碌会推迟出发，倒计时仍在走。输入一暂停，积压的散步就有机会立即开始。这里的第 4 秒指行为状态开始切换，起身、转向之后才真正迈步。这个结果只描述上述测试条件。</p>
+ <p><strong>建议</strong>　刚停笔时让她留在当前姿势。可以试试先等 20 到 40 秒，期间如果又开始输入，就把这次散步往后排。用回看一行字、读完一段文字和真正离开座位三种场景比较，再定等待时长。</p>
+ <h3>「先别说话」需要一个明确的结束条件</h3>
+ <p>在有昨天疲倦记录的场景里，输入「先别说话」后她仍托腮。「别打扰我」能让她看书，但第 75 秒读书动作结束时，问候又出现了。专注计时的表现更稳。15 分钟到点时模拟全屏，退出全屏后她才递水。</p>
+ <p><strong>建议</strong>　把临时安静持续到用户主动重新聊天，或用户指定的时刻。她依然可以翻页、眨眼、休息。用户主动设下的专注计时和提醒保留。</p>
+</article>
+<article>
+ <div class="eyebrow">04　值得保留与生长的日常</div>
+ <h2>也让她有一件明天能接着做的事</h2>
+ <div class="cards">
+  <section class="box"><h3>独处时依然有日常</h3><p>固定一组日程，选安静并关闭工作提醒。模拟一小时内，气泡出现 0 秒。她切换了 29 次状态，其中进入散步 4 次、进入读书 7 次。没有系统输入到第 301 秒时，她已小睡，回来时会挥手。</p></section>
+  <section class="box"><h3>回应可以很轻</h3><p>连续摸头七次，她仍在看书。点书后，原来的翻页继续完成。散步时摸头，她还在向前。她回应我，也能把手上的事情做完。这是本次最值得保留的部分。</p></section>
+ </div>
+ <p>我按约 21 秒的翻页周期点了五次书。前四次交替听到「要一起看吗？我读慢一点。」和「这一页，我想念给你听。」画面有阅读的节奏，但第二天我还不知道她读到了哪里。</p>
+ <div class="call"><strong>下一步只试一个小变化</strong>给她自己的书留一个书签。第一次轻点，她念「雨停了，猫还在檐下。」再次遇见时，如果我主动点书，她再告诉我「今天它肯走到院子里了。」我没点，她就自己往下读。只记录虚构故事的进度，无需收集更多用户信息。</div>
+ <p class="small">第一句来自现有书本回应，第二句是建议示例。书签和故事延续本轮没有实现。</p>
+</article>
+
+<article id="evidence">
+ <div class="eyebrow">05　复测与边界</div>
+ <h2>从原版程序到交付文件</h2>
+ <p>两版都从实际 EXE 加载绘制和行为代码。离线聊天使用临时虚构档案。跨天测试只调整虚构记录的日期，长时行为通过模拟时间和输入间隔推进。没有调整电脑日期，没有访问正式聊天档案，也没有测试在线模型。</p>
+ <details open>
+ <summary>散步、文字与装扮的验证记录</summary>
+ <table>
+  <thead><tr><th>检查项</th><th>2.0</th><th>2.0.1</th></tr></thead>
+  <tbody>
+   <tr><td>同一句文字发生上下移动的场景</td><td>306 / 360</td><td>0 / 360</td></tr>
+   <tr><td>文字区域像素有变化的采样</td><td>2,246 / 2,872</td><td>0 / 2,872</td></tr>
+   <tr><td>实际透明窗口内的最大文字纵向变化</td><td>2 屏幕像素</td><td>0 屏幕像素</td></tr>
+   <tr><td>同句话中临时切换读书、站立、托腮与伸展时的气泡移动次数</td><td>66</td><td>1</td></tr>
+   <tr><td>侧身步态相邻采样的最大头部宽度变化</td><td>3.50</td><td>0.00</td></tr>
+   <tr><td>侧身步态相邻采样的最大头部横向偏移</td><td>1.689</td><td>0.027</td></tr>
+   <tr><td>默认路线中，300 个移动采样里不同的人物画面数</td><td>12</td><td>300</td></tr>
+   <tr><td>步中叫停时，先收脚再转身的次数</td><td>0 / 132</td><td>132 / 132</td></tr>
+   <tr><td>抱膝坐地时，头顶相邻两帧最大下落</td><td>91</td><td>21</td></tr>
+   <tr><td>从抱膝起身时，头顶相邻两帧最大上升</td><td>90</td><td>21</td></tr>
+  </tbody>
+ </table>
+ <p class="caption">未注明单位的位置量为 Windows 逻辑像素。头部按六种外观的侧身行走剪影测量，一个完整步态周期采 49 个点。转身、坐下会改变视角与身高，保留原画姿态差异，不用侧身宽度差评判转身。不同画面数只说明身体是否长时间定格，实际观感请以回放为准。</p>
+ <p class="caption">气泡覆盖六种外观、五档大小与八个姿势。校服另测 125%、150%、200% 渲染倍率，共 11,912 个时刻。窗口实测在这台电脑 100% 显示缩放下进行，六种外观左右各一次，每版 6,048 次采样，其中 2,052 次显示文字。其他倍率为离屏渲染，未在不同实体显示器上逐台验证。</p>
+ <p class="caption">另测 120 趟左右路线，跨速度与尺寸做边界检查。在其中逐帧采集的路线里，新版得到 96 组可测的支撑中段，鞋底中心最大偏移约 0.15 个逻辑像素。204 次手动叫停均停在原地。40% 至 250% 逐档检查共 21,100 次布局，含刚收起又换长句的情形，没有发现裁字或遮脸。</p>
+ <p class="caption">抱膝另测六种外观、两个方向。两版各采 2,052 帧，固定散步结束时的随机选择，按 32 毫秒间隔对比坐下与再次起身时的头顶位置。转身和起坐仍是逐幅切换的原画，放慢时能看到姿势之间的变化。</p>
+ </details>
+ <details>
+ <summary>试玩方式与资料接续</summary>
+ <p class="caption">AI 按固定场景调用程序的坐标命中、点击队列、指令、行为计时、离线对话与记忆存取，逐帧检查画面。实际窗口检查测量位置。桌面前台接管遇到用户输入后已停止，组合互动结论采用程序内自动测试。结果没有覆盖所有系统负载和显示器的视觉拖影。</p>
+ <p class="caption">以 2.0 写入一份虚构聊天档案，2.0.1 重开后可读出昵称「青禾」与「喜欢桂花乌龙」，保留好感度 35.5。用复制的设置字典核对了 140% 缩放、大衣放下帽子、提醒频率、置顶和穿透。两版正式程序继续使用同一数据目录与单实例标识。没有修改正式设置或开机启动项。</p>
+ <p class="caption">各项日常行为在独立的测试场景中复现。安静一小时与 30 分钟工作测试关闭了工作提醒。成对测试用相同日程种子，聊天的个别措辞可随机变化。所有数字都是程序测试结果，不能推断真实用户中的发生比例。</p>
+ <p class="caption">2.0 程序的 SHA-256<br><code>{{oldHash}}</code></p>
+ <p class="caption">2.0.1 程序的 SHA-256<br><code>{{newHash}}</code></p>
+ </details>
+</article>
+</main>
+<footer><span>凌波丽 · 桌面陪伴　/　2.0.1</span><div class="links"><a href="#changes">返回对照</a><a href="散步与日常对照.html">打开离线回放 ↗</a></div></footer>
+</body></html>

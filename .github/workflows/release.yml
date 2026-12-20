@@ -1,0 +1,45 @@
+name: 发布 ReiSide Windows 版
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.event.repository.fork == false && github.event.deleted == false
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: 编译、核对版本、运行自测并打包
+        shell: pwsh
+        run: .\qa\continuity\Package.ps1 -BuildTag $env:GITHUB_REF_NAME -ArchiveFolder .\archives
+
+      - name: 发布程序与版本说明
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $name = "ReiSide-$tag-Windows.zip"
+          $existing = gh release view $tag --json isDraft,assets 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            $release = $existing | ConvertFrom-Json
+            if ($release.isDraft -or $name -notin $release.assets.name) {
+              throw "请核对已有的 $tag 草稿或附件，避免覆盖已上传的文件。"
+            }
+            Write-Output "$tag 已发布。"
+            exit 0
+          }
+          gh release create $tag "archives/$name" --verify-tag --title "ReiSide $tag" --notes-file "archives/ReiSide-$tag.md"

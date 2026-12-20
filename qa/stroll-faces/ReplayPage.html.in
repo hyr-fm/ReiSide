@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="sky">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>凌波丽 · 散步回放</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--paper:#f4f6f8;--panel:#fff;--ink:#223748;--soft:#61768a;--line:#dce4ea;--accent:#43678a;--select:#e7f0f9;--point:#ad4451;--ground:#eaf3f9;--horizon:#7994a4;--wash:#ffffffcf}
+[data-theme=light]{--ground:#fdfdfd;--horizon:#cfd8df}
+[data-theme=dark]{color-scheme:dark;--paper:#141e2a;--panel:#1e2c3a;--ink:#e8f2f9;--soft:#afc3d4;--line:#364858;--accent:#afd0ef;--select:#30495f;--point:#f88b96;--ground:#182330;--horizon:#435869;--wash:#1e2c3ae6}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.6 "Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif;-webkit-font-smoothing:antialiased}
+button,select,input{color:inherit;font:inherit;cursor:pointer;touch-action:manipulation}
+button,select{border:0;background:none;padding:0}
+button{display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
+button:hover,select:hover{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+button:disabled{opacity:.38;cursor:default}
+[hidden]{display:none!important}
+svg{display:block}
+.icon{width:18px;height:18px;flex:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;fill:none}
+main{width:min(1120px,calc(100% - 64px));margin:auto;padding:clamp(14px,3.7vh,46px) 0 24px}
+header,footer,.title,.options,.segment,.transport,.time,.outfits,.serial{display:flex;align-items:center}
+header,footer{justify-content:space-between;gap:14px;flex-wrap:wrap}
+.title{gap:15px}
+.mark{width:45px;color:var(--accent)}
+.serial{font:600 10.5px/1.5 "Segoe UI",sans-serif;letter-spacing:.19em;color:var(--accent);gap:9px}
+.serial:before{content:"";width:19px;height:2px;background:var(--point)}
+h1{font-size:clamp(23px,3.2vw,29px);font-weight:600;letter-spacing:.08em;line-height:1.45;margin:2px 0 0}
+.options{flex-wrap:wrap;gap:10px}
+.segment,.compare{padding:3px;border:1px solid var(--line);background:var(--panel);border-radius:10px}
+.segment button,.compare{height:32px;border-radius:7px;padding:0 12px;font-size:13px}
+.segment button[aria-pressed=true],.compare[aria-pressed=true]{background:var(--select);color:var(--accent);font-weight:600}
+.compare{height:40px;border-radius:10px;padding:0 15px}
+.swatch{display:block;width:12px;height:12px;border-radius:50%;border:1px solid #92a7b7}
+.sky{background:linear-gradient(145deg,#afd5ed 20%,#f4f9fa 90%)}
+.light{background:#fff}
+.dark{background:#203749}
+.deck{margin:clamp(14px,2.7vh,32px) 0 0;border-radius:18px;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 32px #29496808;overflow:hidden}
+#stage{position:relative;isolation:isolate;height:clamp(354px,54vh,515px);overflow:hidden;background:var(--ground);cursor:pointer;user-select:none}
+#stage:after{content:"";position:absolute;left:0;right:0;bottom:31px;height:1px;background:var(--horizon);z-index:-1}
+#stage.all:after{display:none}
+#stage.all{background-image:linear-gradient(to right,transparent calc(100% - 1px),var(--line) calc(100% - 1px));background-size:calc(100% / 6) 100%}
+#sea{position:absolute;inset:0;width:100%;height:100%;z-index:-2}
+[data-theme=dark] #sea,[data-theme=light] #sea,#stage.all #sea{display:none}
+#phase,#scale{position:absolute;top:18px;z-index:2;color:var(--ink);background:var(--wash);border-radius:99px;padding:5px 12px;font-size:12px;pointer-events:none}
+#phase{left:20px;display:flex;align-items:center;gap:8px;letter-spacing:.06em}
+#phase:before{content:"";width:6px;height:6px;background:var(--point);border-radius:50%}
+#scale{right:20px;font-variant-numeric:tabular-nums}
+.actor,.tag{position:absolute;transform:translateX(-50%);pointer-events:none}
+.actor{display:block}
+.tag{color:var(--soft);font-size:13px;white-space:nowrap}
+#loading{position:absolute;top:48%;width:100%;text-align:center;color:var(--soft)}
+.transport{padding:17px 24px;gap:15px;border-top:1px solid var(--line)}
+.transport button{width:28px;height:32px}
+#play{width:42px;height:42px;flex:none;border-radius:50%;background:var(--ink);color:var(--panel)}
+#play:hover{background:var(--accent)}
+#play .icon{height:20px;width:20px}
+.time{font:13px/1.4 Consolas,"SFMono-Regular",monospace;gap:8px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#duration{color:var(--soft)}
+#rail{flex:1;height:32px;position:relative;min-width:70px}
+.track,.fill,.restBand{position:absolute;pointer-events:none;top:14px;height:4px;border-radius:6px}
+.track{left:0;right:0;background:var(--line)}
+.fill{left:0;width:var(--progress,0%);background:var(--accent)}
+.restBand{top:11px;height:10px;border:1px solid var(--accent);opacity:.48}
+#seek{position:absolute;inset:0;width:100%;height:32px;margin:0;appearance:none;-webkit-appearance:none;background:transparent}
+#seek::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:14px;height:14px;background:var(--point);border-radius:50%;border:2px solid var(--panel);box-shadow:0 0 0 1px var(--point)}
+#seek::-moz-range-thumb{width:10px;height:10px;background:var(--point);border-radius:50%;border:2px solid var(--panel);box-shadow:0 0 0 1px var(--point)}
+#speed{font-size:13px;border-radius:7px;border:1px solid var(--line);background:var(--panel);padding:4px 7px}
+.outfits{display:grid;grid-template-columns:repeat(6,1fr);border-top:1px solid var(--line);gap:8px;padding:13px 18px}
+.outfits button{padding:11px 5px;border-radius:9px;font-size:14px;gap:10px}
+.outfits button[aria-pressed=true]{color:var(--accent);font-weight:600;background:var(--select)}
+.outfits span{font:12px Consolas,monospace;color:var(--soft);opacity:.78}
+.outfits button[aria-pressed=true] span{color:var(--point);opacity:1}
+footer{color:var(--soft);font-size:12.5px;margin-top:17px;padding:0 3px;gap:8px}
+.keys{display:flex;align-items:center;gap:6px}
+kbd{font:12px/1.5 "Segoe UI",sans-serif;background:var(--panel);padding:1px 6px;min-width:21px;border:1px solid var(--line);text-align:center;border-radius:4px;margin-left:8px}
+@media(max-width:870px){
+ main{width:calc(100% - 32px)}
+ header{gap:10px}.options{gap:7px}
+ .segment button,.compare{padding:0 9px}
+ .transport{gap:10px;padding:15px}.outfits{padding:10px;gap:3px}
+ .outfits button{font-size:13px;gap:5px}.outfits span{display:none}
+}
+@media(max-width:680px){
+ main{width:calc(100% - 22px);padding-top:12px}.mark{width:36px}.title{gap:10px}.serial{font-size:9.5px}
+ .options{width:100%;gap:6px;justify-content:space-between}
+ .compare{font-size:12px;gap:4px}.segment button,.compare{font-size:12px;padding:0 8px}
+ .swatch,.keys{display:none}.deck{border-radius:13px}
+ #stage{height:clamp(328px,49vh,440px)}
+ #stage.all{background-size:calc(100% / 3) 100%}
+ #phase,#scale{top:10px;font-size:11px;padding:4px 8px}
+ #phase{left:10px}#scale{right:10px}
+ .tag{font-size:12px}.transport{display:grid;grid-template-columns:auto auto auto auto 1fr auto;gap:8px;padding:10px 14px 14px}
+ #rail{grid-column:1/-1;grid-row:1;height:28px}
+ #play{width:36px;height:36px}.time{justify-self:end;font-size:12px;gap:5px}
+ #speed{font-size:12px;padding:4px 2px}
+ .outfits{grid-template-columns:repeat(3,1fr)}
+ .outfits button{padding:8px 0}.outfits span{display:block}
+ footer{margin-top:10px;justify-content:center}
+}
+@media(max-width:410px){
+ .options{gap:3px}.segment button,.compare{padding:0 6px}.compare .icon{display:none}
+ .outfits span{display:none}.transport{gap:4px;padding-inline:9px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="title">
+    <svg class="mark" viewBox="0 0 48 58" stroke="currentColor" fill="none" stroke-width="1.45" aria-hidden="true">
+      <ellipse cx="24" cy="29" rx="14" ry="23" transform="rotate(31 24 29)"/>
+      <path d="M1 29h14m18 0h14M4 12V5h8m24 0h8v7M4 46v7h8m24 0h8v-7"/>
+      <circle cx="24" cy="29" r="4.3" fill="var(--point)" stroke="none"/>
+    </svg>
+    <div><div class="serial">AYANAMI REI &nbsp; / &nbsp; 2.0</div><h1>凌波丽 · 散步回放</h1></div>
+  </div>
+  <div class="options">
+    <div class="segment" role="group" aria-label="画面背景">
+      <button data-bg="sky" aria-pressed="true"><i class="swatch sky"></i>海边</button>
+      <button data-bg="light" aria-pressed="false"><i class="swatch light"></i>浅色</button>
+      <button data-bg="dark" aria-pressed="false"><i class="swatch dark"></i>深色</button>
+    </div>
+    <div class="segment" role="group" aria-label="显示大小">
+      <button data-zoom="1" aria-pressed="false" title="按 180 像素高度显示">原始大小</button>
+      <button data-zoom="2" aria-pressed="true" title="按当前空间放大，最高 2 倍">放大</button>
+    </div>
+    <button class="compare" id="compare" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/></svg><span>六套同看</span></button>
+  </div>
+</header>
+<div class="deck">
+  <section id="stage" aria-label="角色散步回放">
+    <svg id="sea" viewBox="0 0 1120 460" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="air" x2="0" y2="1"><stop stop-color="#bddcee"/><stop offset=".67" stop-color="#eef7f9"/><stop offset="1" stop-color="#fff7eb"/></linearGradient>
+        <linearGradient id="water" x2="0" y2="1"><stop stop-color="#c7e4ee"/><stop offset="1" stop-color="#accfdd"/></linearGradient>
+      </defs>
+      <path fill="url(#air)" d="M0 0h1120v460H0z"/>
+      <g fill="#fff" opacity=".43">
+        <path d="M-10 137q43-9 60-3 41-12 70-10 12-14 44-9 16-22 55-12 28-4 43 8 16-3 32 2 35 8 118 11-131 4-191 1-102 8-231 12Z"/>
+        <path d="M772 85q86-9 132-12 46-20 76-12 11-13 31-13 47-8 82 8l27-5v17q-115 5-348 17Z"/>
+        <path d="M696 190q74-11 119-7 9-14 35-11 41-15 76 1 21-7 46 2 39-1 69 9Z"/>
+      </g>
+      <g stroke="#789dac" fill="none" opacity=".64" stroke-linecap="round">
+        <path d="M789 132q7-3 10 2 4-5 10-4m11-13q4-2 7 1 4-4 7-3"/>
+      </g>
+      <path fill="#b9d1d9" opacity=".55" d="m0 263 123-11 37 9 27-2 26 10 92 12 86 19 56 7 48 11H0zm1120-6-138-1-97 18-86-3-69 15-59 13-113 14-45 9h607Z"/>
+      <path fill="#a9c5cd" d="m0 272 76 5 61 16 67-3 34 8 55 2 103 19H0zm1120 5-110 19-46-5-48 6-32-2-63 9-69 13h368Z"/>
+      <path fill="url(#water)" d="M0 314h1120v146H0z"/>
+      <path d="M3 319h389m208 3h350m-701 19h100m65-4h167m-358 9h60m419 7h272m-190 13h163m-280-23h92M85 373h240m95 20h137m405-10h156M48 363h103m326 5h158m-134-14h33m-125 9h45m308 23h64" stroke="#f6ffff" stroke-width="1.6" fill="none" opacity=".62"/>
+      <path d="M0 354h45l3 4h127v5H0zm1120 21h-160l-11 6h171z" fill="#94b3c2"/>
+      <g transform="translate(129 319)"><path d="M0 39 5 10h8l5 29" fill="#f7f5ee"/><path fill="#b76962" d="M4 9h10V2L9 0 4 2zm-2 10h14l1 6H1z"/><path stroke="#5c889f" d="M2 10h14M9 0v-4"/></g>
+      <g stroke="#7499a9" opacity=".75" fill="none">
+        <path stroke-width="5" d="M1026 401V165"/><path stroke-width="3" d="M1002 183h48m-43 9h39m-38-15v8m31-9v9m-27 9 15 17 14-18"/>
+        <path d="M1008 180q-98-17-164-65m196 64q50-4 80-13m-80 24q38 5 80-12m-94 35-79 178m74-179 73 182" opacity=".55"/>
+      </g>
+      <path fill="#aec1cb" d="M0 402h1120v58H0z"/>
+      <path fill="#d1dbe0" d="M0 406h1120v54H0z"/>
+      <path d="M0 408h1120M64 460l33-49m210 49 14-49m448 49-13-49m238 49-31-49" stroke="#e3eaed" fill="none" stroke-width="2"/>
+    </svg>
+    <span id="phase" aria-live="polite">准备回放</span>
+    <span id="scale"></span>
+    <div id="loading" role="status">正在载入六套穿搭…</div>
+  </section>
+  <div class="transport" role="group" aria-label="回放控制">
+    <button id="play" aria-label="播放" title="播放或暂停" disabled>
+      <svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path id="symbol" fill="currentColor" d="M7 4l13 8-13 8z"/></svg>
+    </button>
+    <button id="back" title="上一姿势" aria-label="上一姿势" disabled><svg class="icon" viewBox="0 0 24 24"><path d="M5 5v14m14-14L9 12l10 7Z"/></svg></button>
+    <button id="next" title="下一姿势" aria-label="下一姿势" disabled><svg class="icon" viewBox="0 0 24 24"><path d="M19 5v14M5 5l10 7-10 7Z"/></svg></button>
+    <button id="restart" title="从头播放" aria-label="从头播放" disabled><svg class="icon" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 7M4 5v6h6"/></svg></button>
+    <div id="rail">
+      <div class="track"></div><div class="fill"></div>
+      <input type="range" id="seek" min="0" max="1" step="1" value="0" aria-label="回放进度" disabled>
+    </div>
+    <div class="time"><span id="time">0:00.0</span><span id="duration"></span></div>
+    <select id="speed" aria-label="回放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+  </div>
+  <nav class="outfits" id="outfits" aria-label="选择穿搭"></nav>
+</div>
+<footer>
+  <span id="note">切换穿搭会保留当前进度。</span>
+  <div class="keys"><kbd>空格</kbd>播放或暂停<kbd>← →</kbd>切换姿势<kbd>1 – 6</kbd>换装</div>
+</footer>
+</main>
+<script id="recording" type="application/json">@@REPLAY@@</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const film = JSON.parse($('recording').textContent);
+$('recording').remove();
+const titles = ['蓝白校服','白色驾驶服','针织衫与绿裙','深色围巾大衣','大衣 · 戴帽','大衣 · 放下帽子'];
+const stages = ['转身出发','散步','停一会儿','到达'];
+const last = film.route.length - 1, total = last * film.tick;
+const start = film.route[0][0], end = film.route[last][0];
+const entries = [];
+let outfit=0, compare=false, zoom=2, ready=false, running=false, at=0, elapsed=0, handle=0, prev=0;
+const clock = ms => {
+  const ds = Math.round(ms/100);
+  return Math.floor(ds/600)+':'+String(Math.floor(ds/10)%60).padStart(2,'0')+'.'+ds%10;
+};
+const present = (el,state) => el.setAttribute('aria-pressed',String(state));
+const setText = (el,value) => { if (el.textContent!==value) el.textContent=value; };
+$('duration').textContent='/ '+clock(total);
+$('seek').max=last;
+film.route.forEach((point,i)=>{
+  if (point[1]!==2 || i && film.route[i-1][1]===2) return;
+  let j=i;
+  while(j<last && film.route[j][1]===2) j++;
+  const marker=document.createElement('div');
+  marker.className='restBand';
+  marker.style.left=(100*i/last)+'%';
+  marker.style.width=(100*(j-i)/last)+'%';
+  $('rail').prepend(marker);
+});
+const pending=[];
+film.sets.forEach((set,id)=>{
+  const canvas=document.createElement('canvas');
+  canvas.className='actor';canvas.width=film.width*film.dpi;canvas.height=film.height*film.dpi;
+  canvas.setAttribute('aria-label',film.names[id]);canvas.setAttribute('role','img');
+  const tag=document.createElement('div');
+  tag.className='tag';tag.textContent=titles[id];
+  canvas.hidden=tag.hidden=true;
+  $('stage').append(canvas,tag);
+  const button=document.createElement('button');
+  button.title=film.names[id];
+  const index=document.createElement('span');index.textContent='0'+(id+1);index.setAttribute('aria-hidden','true');
+  button.append(index,titles[id]);button.onclick=()=>choose(id);
+  $('outfits').append(button);
+  const images=set.images.map(url=>{
+    const img=new Image();
+    pending.push(new Promise((done,fail)=>{
+      img.onload=()=>img.naturalWidth===canvas.width&&img.naturalHeight===canvas.height?done():fail(new Error('PNG size'));
+      img.onerror=()=>fail(new Error('PNG decode'));
+    }));
+    img.src=url;
+    return img;
+  });
+  entries.push({canvas,tag,button,images,frames:set.frames,ctx:canvas.getContext('2d'),shown:-1});
+});
+function layout(){
+  const w=$('stage').clientWidth, h=$('stage').clientHeight;
+  const cols=w<=680?3:6, rows=6/cols, cellH=(h-40)/rows;
+  const z=compare ? Math.min(zoom,w/cols/106,(cellH-28)/film.height) :
+    Math.min(zoom, (w-10)/(Math.abs(end-start)+110), (h-49)/film.height);
+  $('stage').classList.toggle('all',compare);
+  present($('compare'),compare);
+  setText($('compare').querySelector('span'),compare?'单套回放':'六套同看');
+  setText($('scale'),Math.round(z*180)+' px');
+  setText($('note'),compare?'六套同步显示，固定位置方便比较身形。点下方穿搭可单独查看。':'拖动时间轴会暂停。细框标出停步时间，切换穿搭保留进度。');
+  entries.forEach((e,id)=>{
+    const col=id%cols, row=Math.floor(id/cols);
+    e.canvas.hidden=!compare&&id!==outfit;
+    e.tag.hidden=!compare;
+    present(e.button,!compare&&id===outfit);
+    e.zoom=z;
+    e.canvas.style.width=film.width*z+'px';
+    e.canvas.style.height=film.height*z+'px';
+    e.canvas.style.bottom=(compare?(rows-row-1)*cellH+29:31)-3*z+'px';
+    e.canvas.style.left=compare?((col+.5)/cols*100)+'%':'50%';
+    e.canvas.style.marginLeft='0px';
+    e.tag.style.left=((col+.5)/cols*100)+'%';
+    e.tag.style.bottom=((rows-row-1)*cellH+5)+'px';
+  });
+  draw(at);
+}
+function choose(id){
+  outfit=id;compare=false;layout();
+}
+function draw(frame){
+  if(!ready)return;
+  at=Math.max(0,Math.min(last,frame));
+  const [x,state]=film.route[at];
+  entries.forEach((e,id)=>{
+    if(e.canvas.hidden)return;
+    const key=e.frames[at];
+    if(e.shown!==key){
+      e.ctx.clearRect(0,0,e.canvas.width,e.canvas.height);
+      e.ctx.drawImage(e.images[key],0,0);
+      e.shown=key;
+    }
+    if(!compare)e.canvas.style.marginLeft=((x-(end+start)*.5)*e.zoom)+'px';
+  });
+  const time=clock(at*film.tick);
+  $('seek').value=at;
+  $('seek').setAttribute('aria-valuetext',time+'，'+stages[state]);
+  $('rail').style.setProperty('--progress',at*100/last+'%');
+  setText($('phase'),stages[state]);
+  setText($('time'),time);
+  $('back').disabled=at===0;
+  $('next').disabled=at===last;
+}
+function tick(now){
+  if(!running)return;
+  elapsed=Math.min(total,elapsed+Math.max(0,now-prev)*Number($('speed').value));
+  prev=now;
+  const sample=Math.floor(elapsed/film.tick);
+  if(sample!==at)draw(sample);
+  if(elapsed>=total){play(false);return}
+  handle=requestAnimationFrame(tick);
+}
+function play(on){
+  if(!ready)return;
+  cancelAnimationFrame(handle);running=on;
+  if(on){
+    if(at===last){elapsed=0;draw(0)}
+    prev=performance.now();
+    handle=requestAnimationFrame(tick);
+  }
+  $('play').setAttribute('aria-label',on?'暂停':at===last?'重播':'播放');
+  $('symbol').setAttribute('d',on?'M6 5h4v14H6ZM14 5h4v14h-4Z':'M7 4l13 8-13 8z');
+}
+function seek(frame){
+  if(!ready)return;
+  draw(frame);
+  elapsed=at*film.tick;
+  play(false);
+}
+function step(dir){
+  if(!ready)return;
+  let j=at;
+  const unchanged=()=>entries.every((e,id)=>(!compare&&id!==outfit)||e.frames[j]===e.frames[at]);
+  while(j+dir>=0&&j+dir<=last&&unchanged())j+=dir;
+  seek(j);
+}
+document.querySelectorAll('[data-bg]').forEach(btn=>btn.onclick=()=>{
+  document.documentElement.dataset.theme=btn.dataset.bg;
+  document.querySelectorAll('[data-bg]').forEach(b=>present(b,b===btn));
+});
+document.querySelectorAll('[data-zoom]').forEach(btn=>btn.onclick=()=>{
+  zoom=Number(btn.dataset.zoom);
+  document.querySelectorAll('[data-zoom]').forEach(b=>present(b,b===btn));
+  layout();
+});
+$('play').onclick=$('stage').onclick=()=>play(!running);
+$('restart').onclick=()=>{seek(0);play(true)};
+$('back').onclick=()=>step(-1);
+$('next').onclick=()=>step(1);
+$('compare').onclick=()=>{compare=!compare;layout()};
+$('seek').oninput=()=>seek(Number($('seek').value));
+$('seek').onpointerdown=()=>play(false);
+document.addEventListener('keydown',event=>{
+  if(event.altKey||event.metaKey||event.ctrlKey||event.target.tagName==='SELECT')return;
+  if(event.code==='Space'){
+    if(event.target.tagName==='BUTTON'&&event.target.matches(':focus-visible'))return;
+    event.preventDefault();if(!event.repeat)play(!running);
+  }else if(event.key==='ArrowRight'||event.key==='ArrowLeft'){
+    event.preventDefault();step(event.key==='ArrowRight'?1:-1);
+  }else if(event.key==='Home'||event.key==='End'){
+    event.preventDefault();seek(event.key==='Home'?0:last);
+  }else if(/^[1-6]$/.test(event.key)) choose(Number(event.key)-1);
+});
+window.addEventListener('resize',layout);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)play(false)});
+layout();
+Promise.all(pending).then(()=>{
+  ready=true;
+  $('loading').hidden=true;
+  $('play').disabled=$('seek').disabled=$('restart').disabled=false;
+  layout();
+  play(!document.hidden&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}).catch(()=>{
+  $('loading').hidden=false;
+  $('loading').textContent='回放数据加载失败，请重新打开完整的 HTML 文件。';
+});
+</script>
+</body>
+</html>
