@@ -82,6 +82,23 @@ internal static class Eyes
         new[] { new Eye(1057,475,1076,479,475,483,1066,479,4.3,0xECCABE) },
         new[] { new Eye(1488,268,1507,272,269,275,1499,272,3.5,0xE1BFB4),
                 new Eye(1527,270,1549,266,267,273,1538,270,3.6,0xE9CBBF) },
+        // RADIO EVA × FILA. The desk blink is handled by DeskLids.
+        new[] { new Eye(188,113,204,106,105.5,114.5,198,110,4.5,0xD3BCB8),
+                new Eye(232,98,252,95,93,102,240,98,5,0xDEC6BE) },
+        new Eye[0],
+        new[] { new Eye(1099,425,1121,432,425,436,1106,431,4.4,0xE2C4BD) },
+        new[] { new Eye(1495,201,1514,200,199.5,205.5,1508,202,4.5,0xD3BEBB),
+                new Eye(1540,193,1561,185,189,196,1549,192,4.7,0xDDC5BE) },
+    };
+
+    // base22 has its own face angles and a painted downcast desk pose.
+    private static readonly Eye[][] McEva = {
+        new[] { new Eye(174.5,117.6,196,110.8,109.7,119.6,187.1,114.3,5.3,0xD6B9B3),
+                new Eye(217,101.2,238.5,95.5,94.2,103.6,226.4,98.4,5.5,0xE3C6BE) },
+        new Eye[0],
+        new[] { new Eye(1097.5,428.2,1121,432.7,426.5,438.5,1104.5,431.4,4.6,0xE4C2BA) },
+        new[] { new Eye(1496,205.2,1517.7,201.3,202.5,208,1510,204.3,4.5,0xD6B9B3),
+                new Eye(1541,195.4,1562.3,184.2,188.6,195.5,1551.6,191.6,5.1,0xE6C7BD) }
     };
 
     private static readonly Brush Lash = Frozen(new SolidColorBrush(Color.FromRgb(62, 36, 44)));
@@ -110,10 +127,11 @@ internal static class Eyes
         return path;
     }
 
-    public static void Draw(DrawingContext dc, int costume, int pose, Rect crop, Rect dest,
+    public static void Draw(DrawingContext dc, int costume, int pose, Frame frame, Rect dest,
                             double blink, double lookX, double lookY, bool blush)
     {
-        if (costume < 0 || costume > 5 || pose < 0 || pose > 3 || pose==1 ||
+        Rect crop = frame.Source;
+        if (costume < 0 || (costume >= Poses.Length/4 && costume != Wardrobe.McEva) || pose < 0 || pose > 3 || pose==1 ||
             crop.Width <= 0 || crop.Height <= 0 || dest.Width <= 0 || dest.Height <= 0) return;
         double amount = Math.Min(1, Math.Max(0, blink));
         double attention = pose == 3 ? .3 : pose == 2 ? .55 : 1;
@@ -124,7 +142,7 @@ internal static class Eyes
         dc.PushTransform(new MatrixTransform(sx, 0, 0, sy, dest.X - crop.X * sx, dest.Y - crop.Y * sy));
         if(costume==5&&pose==0)
             dc.PushTransform(new ScaleTransform(SideModel.HeadX,SideModel.HeadY,SideModel.EyeX,SideModel.EyeY));
-        foreach (Eye e in Poses[costume * 4 + pose])
+        foreach (Eye e in costume == Wardrobe.McEva ? McEva[pose] : Poses[costume * 4 + pose])
         {
             if (!crop.Contains(e.Pupil)) continue;
             double r = e.Radius;
@@ -154,18 +172,30 @@ internal static class Eyes
                 var iris = new Point(e.Pupil.X + x * r * .54, e.Pupil.Y + y * r * .35);
                 dc.PushOpacity(Math.Max(fade, focus));
                 dc.PushClip(opening);
-                dc.DrawGeometry(White, null, opening);
-                dc.DrawEllipse(Ruby, null, iris, r, r * 1.2);
-                dc.DrawEllipse(Lash, null, new Point(iris.X, iris.Y - r * .17), r * .43, r * .62);
-                dc.DrawEllipse(Brushes.White, null, new Point(iris.X - r * .4, iris.Y - r * .21),
-                               r * .19, r * .19);
+                if (costume == Wardrobe.McEva)
+                {
+                    // Retain the painted iris, upper shadow and glint during a
+                    // glance. Only the pixels within the eyelids may move.
+                    Rect painted = crop;
+                    painted.Offset(iris - e.Pupil);
+                    dc.DrawImage(frame.Image, painted);
+                }
+                else
+                {
+                    dc.DrawGeometry(White, null, opening);
+                    dc.DrawEllipse(Ruby, null, iris, r, r * 1.2);
+                    dc.DrawEllipse(Lash, null, new Point(iris.X, iris.Y - r * .17), r * .43, r * .62);
+                    dc.DrawEllipse(Brushes.White, null, new Point(iris.X - r * .4, iris.Y - r * .21),
+                                   r * .19, r * .19);
+                }
                 dc.Pop();
                 dc.Pop();
             }
             if (fade > 0)
             {
                 dc.PushOpacity(fade);
-                dc.DrawGeometry(Lash, null, Lens(e.L, e.R, top - r * .36, top + r * .34, r * .16));
+                double lash = costume == Wardrobe.McEva ? r * .72 : r;
+                dc.DrawGeometry(Lash, null, Lens(e.L, e.R, top - lash * .36, top + lash * .34, lash * .16));
                 dc.Pop();
             }
         }

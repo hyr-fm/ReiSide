@@ -10,11 +10,14 @@ internal static partial class Probe {
     static double maxDrop,maxRise,maxShift;
     static void Run(){
         var board=new DrawingVisual();
+        int[] looks=Appearances();
+        int routes=2*looks.Length;
         using(var log=new StreamWriter("floor.csv",false,new UTF8Encoding(true)))
         using(var dc=board.RenderOpen()){
-            dc.DrawRectangle(Brushes.AliceBlue,null,new Rect(0,0,8*126,6*190));
+            dc.DrawRectangle(Brushes.AliceBlue,null,new Rect(0,0,8*126,looks.Length*190));
             log.WriteLine("look,left,i,pose,panel,screen_x,head_top,head_axis,bubble_y,shoe_x");
-            for(int id=0;id<6;id++)foreach(bool left in new[]{false,true}){
+            for(int row=0;row<looks.Length;row++)foreach(bool left in new[]{false,true}){
+                int id=looks[row];
                 double prev=-1,oldX=-1,yText=-1;
                 int slot=0;
                 var up=new HashSet<int>();var down=new HashSet<int>();
@@ -56,7 +59,7 @@ internal static partial class Probe {
                         }
                         prev=y0;oldX=head;
                         if(!left&&(n==67||n==90||n==137||(key=="seat"&&slot==panel+1))){
-                            dc.DrawImage(bmp,new Rect(126*slot-20,190*id-92,166,282));
+                            dc.DrawImage(bmp,new Rect(126*slot-20,190*row-92,166,282));
                             slot++;
                         }
                         log.WriteLine("{0},{1},{2},{3},{4},{5:F2},{6},{7:F2},{8},{9:F2}",id,left,n,key,panel,desktopX,y0*.5,head-83,top,shoe/hits-83);
@@ -67,8 +70,8 @@ internal static partial class Probe {
                 if(down.Count==5)landings++;
             }
         }
-        Save(Render(board,8*126,6*190,1.3),"floor.png");
-        Console.WriteLine("Floor routes 12, frames {0}, five-panel descents {1}, rises {2}, caption shifts {3}, largest change down {4:F2}, up {5:F2}, sideways {6:F2} DIP",samples,landings,lifts,drifts,maxDrop,maxRise,maxShift);
-        if(!baseline)Check(maxDrop<=22&&maxRise<=22&&maxShift<=5&&landings==12&&lifts==12&&drifts==0,"floor continuity");
+        Save(Render(board,8*126,looks.Length*190,1.3),"floor.png");
+        Console.WriteLine("Floor routes {0}, frames {1}, five-panel descents {2}, rises {3}, caption shifts {4}, largest change down {5:F2}, up {6:F2}, sideways {7:F2} DIP",routes,samples,landings,lifts,drifts,maxDrop,maxRise,maxShift);
+        if(!baseline)Check(maxDrop<=22&&maxRise<=22&&maxShift<=5&&landings==routes&&lifts==routes&&drifts==0,"floor continuity");
     }
 }

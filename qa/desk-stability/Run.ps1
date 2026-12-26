@@ -1,5 +1,5 @@
 ﻿param(
-    [string]$InputExe = (Join-Path $PSScriptRoot '..\..\dist-v2.0.1\凌波丽桌宠.exe'),
+    [string]$InputExe = (Join-Path $PSScriptRoot '..\..\dist-v2.1.11\绫波丽桌宠.exe'),
     [string]$Label = 'current',
     [switch]$Brief
 )

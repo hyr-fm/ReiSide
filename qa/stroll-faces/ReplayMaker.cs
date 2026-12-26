@@ -150,9 +150,10 @@ internal static class ReplayMaker
         try
         {
             string root = AppDomain.CurrentDomain.BaseDirectory;
-            string exe = args.Length==0?Path.GetFullPath(Path.Combine(root, @"..\..\dist\凌波丽桌宠.exe")):
-                Path.GetFullPath(args[0]);
-            string output = Path.Combine(root, "凌波丽散步回放.html");
+            string dist = Path.GetFullPath(Path.Combine(root, @"..\..\dist"));
+            string exe = args.Length==0 ? Path.Combine(dist, "绫波丽桌宠.exe") : Path.GetFullPath(args[0]);
+            if (args.Length==0 && !File.Exists(exe)) exe = Path.Combine(dist, "凌波丽桌宠.exe");
+            string output = Path.Combine(root, "绫波丽散步回放.html");
             string template = File.ReadAllText(Path.Combine(root, "ReplayPage.html.in"), Encoding.UTF8);
             if (!template.Contains(Marker)) throw new Exception("Missing data slot");
             var stamp = File.GetLastWriteTimeUtc(exe);

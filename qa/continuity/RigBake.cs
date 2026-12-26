@@ -234,6 +234,7 @@ internal static class RigBake {
             var coat=Pixels.Load("art/duffle.png");coat.CoatPortrait(false);coat.Save(PathRoot+"duffle.png");
         }
         foreach(SideModel m in SideModel.All){
+            if(m.Precut)continue;
             Outfit(m,args[0]=="rig");
             if(args[0]!="rig")FloorBake.Make(m.Id,PathRoot+Name(m.Id,"sit"),PathRoot+"floor"+m.Id+".png");
             Console.WriteLine("Cut and matched outfit "+m.Id);

@@ -11,7 +11,7 @@ internal static class Verification
     static int count;
     static void Assert(bool ok,string what){
         count++;
-        if(!ok)throw new InvalidOperationException("2.0.1 check failed: "+what);
+        if(!ok)throw new InvalidOperationException("ReiSide check failed: "+what);
     }
     static Life NewLife(){
         var l=new Life(new Dictionary<string,string>());
@@ -19,45 +19,107 @@ internal static class Verification
         return l;
     }
     public static void Check(StringBuilder log){
+        Assert(LocalVoice.BuiltInCount==33,"33 playable built-in voice clips");
+        log.AppendLine("Built-in voice clips: "+LocalVoice.BuiltInCount);
         CheckChat(log);
+        Assert(DialogueText.Format("早。今天也慢慢来。")=="早，今天也慢慢来","no full stops");
+        Assert(DialogueText.Format("还在吗？嗯！……。")=="还在吗？嗯！……","keep question and ellipsis");
+        Assert(DialogueText.Format("你说「早安。」。\n版本 2.1.11。")=="你说「早安。」\n版本 2.1.11","preserve quote and version");
+        Assert(DialogueText.Format("示例 `a。b`，数字 3.5。")=="示例 `a。b`，数字 3.5","preserve code");
         Life l=NewLife();
-        foreach(string pose in new[]{"desk","stand","knees","read","walk","drink","stretch"}){
+        foreach(string pose in new[]{"desk","stand","knees","read","drink","stretch"}){
             l=NewLife();l.Act(pose);
             int generation=l.Generation;
-            foreach(string zone in new[]{"head","shoulder","hand","hold","book","cup"}){
-                l.Touch(zone);
-                Assert(l.Pose==pose&&l.Generation==generation&&l.Bubble.Length>0,pose+" "+zone+" must only speak");
+            foreach(bool held in new[]{false,true}){
+                l.Tap(held);
+                Assert(l.Pose==pose&&l.Generation==generation&&l.Bubble.Length>0,pose+" tap must preserve activity");
             }
         }
         l=NewLife();var replies=new HashSet<string>();
         for(int n=1;n<=7;n++){
-            l.Touch("head");replies.Add(l.Bubble);
+            l.Pat();replies.Add(l.Bubble);
             Assert(l.Pose=="desk"&&l.Bubble.Length>0,"words only "+n);l.Tick(.8,0,false);
         }
         Assert(replies.Count==7&&l.Bubble.Contains("我还在"),"seven replies");
-        l.Tick(13,0,false);l.Touch("head");Assert(l.Pose=="desk"&&!l.Bubble.Contains("我还在"),"reset interval");
+        l.Tick(13,0,false);l.Pat();Assert(l.Pose=="desk"&&!l.Bubble.Contains("我还在"),"reset interval");
         l.Act("eat");l.Act("eat");l.Act("eat");Assert(l.Pose=="shy","satiated");
-        l.Tick(302,300,false);Assert(l.Pose=="sleep","sleep");
-        l.Tick(.5,0,false);Assert(l.Pose=="wave","welcome");
+        l.Tick(302,300,false);Assert(l.Pose!="sleep","reading");
+        l.Tick(.5,0,false);Assert(l.Pose!="wave","idle input is not an unlock");
+        l.SetSession(true,null,303);l.Tick(300,0,false);
+        Assert(l.Bubble=="","locked");
+        l.SetSession(false,null,603);l.Tick(.5,0,false);
+        Assert(l.Pose=="wave"&&l.Bubble!="","welcome after unlock");
         l.Act("nap");l.Tick(600,0,false);Assert(l.Pose=="sleep"&&l.Napping,"nap");
-        l.Touch("head");Assert(l.Napping&&l.Pose=="sleep","keep nap");l.Act("wake");
-        l.Act("walk");Assert(l.Remaining>=Trail.DefaultMinSeconds&&l.Remaining<=Trail.DefaultMaxSeconds,"length");
-        l.Roam=false;Assert(l.Pose!="walk","stop walking");
+        l.Pat();Assert(l.Napping&&l.Pose=="sleep","keep nap");l.Act("wake");
+        l.Act("walk");Assert(l.Pose=="desk","removed walk request");
+        foreach(var pair in new Dictionary<string,string>{{"read","listen"},{"desk","rest"},
+            {"stand","aside"},{"knees","glance"},{"drink","offer"}}){
+            l=NewLife();l.Act(pair.Key);
+            Assert(l.Tap(false)==pair.Value&&l.Pose==pair.Key&&l.Bubble.Length>0,"tap during "+pair.Key);
+        }
+        l=NewLife();l.Act("read");
+        int beforeChange=l.Generation;
+        l.ChangedToChibi();
+        Assert(l.Pose=="read"&&l.Generation==beforeChange&&l.Bubble=="变小了...","Q caption only");
         var save=new Dictionary<string,string>();l.Save(save);
-        var other=new Life(save);Assert(l.Affection==other.Affection&&!other.Roam,"migration");
-        l=NewLife();l.Talk=0;l.Tick(350,302,false);l.Tick(.3,0,false);
+        var other=new Life(save);Assert(l.Affection==other.Affection,"migration");
+        var prefs=new Dictionary<string,string>{{"talk","0"},{"pass","0"},{"Roam","False"},{"Remind","False"}};
+        l=new Life(prefs);l.Act("read");l.ReactToMessage("陪我看会儿");
+        Assert(l.Watching&&l.Pose=="knees"&&l.Bubble!="","watch start");
+        Assert(l.Tap(false)==null&&l.Pose=="knees"&&l.Bubble!="","tap while watching");
+        string first=l.Bubble;
+        Assert(l.Tap(true)==null&&l.Pose=="knees"&&l.Bubble!=first,"hold while watching");
+        l.Tick(7200,7200,false);l.Tick(.1,0,false);l.Save(prefs);
+        Assert(l.Watching&&l.Pose=="knees"&&l.Bubble=="","watch after two hours");
+        other=new Life(prefs);
+        Assert(!other.Watching&&other.Talk==0&&!other.Remind&&prefs["pass"]=="0","temporary watch not saved");
+        l.ReactToMessage("结束陪看");
+        Assert(!l.Watching&&l.Pose=="read"&&l.Talk==0&&!l.Remind&&l.Bubble!="","restore quiet preferences");
+        l=NewLife();l.Act("desk");
+        l.ObserveVideo(VideoSignal.Playing,1);l.Tick(10,10,false);
+        Assert(l.Watching&&l.Pose=="knees"&&l.Bubble=="","silent automatic watch");
+        l.ObserveVideo(VideoSignal.Paused,11);
+        Assert(l.WatchPaused&&!l.Watching&&l.Pose=="knees","pause video");
+        l.ObserveVideo(VideoSignal.Playing,12);
+        Assert(l.Watching&&l.Bubble=="","resume without greeting");
+        l.ObserveVideo(VideoSignal.Ended,13);
+        Assert(!l.Watching&&!l.WatchPaused&&l.Pose=="desk"&&l.Bubble=="","end video");
+        l=NewLife();l.Talk=0;l.SetSession(true,null,0);l.Tick(350,302,false);
+        l.SetSession(false,null,350);l.Tick(.3,0,false);
         Assert(l.Bubble==""&&l.Pose=="wave","silent welcome");
         l=NewLife();l.Tick(3700,0,true);Assert(l.Pose=="desk","pause");
-        l.Tick(2700,0,false);Assert(l.Pose=="stretch","rest");
-        l.Tick(2700,0,false);Assert(l.Pose=="offer","water");
-        l=NewLife();l.Days=7;l.Tick(33,0,false);Assert(l.Pose=="flowers","anniversary");
-        l=NewLife();l.Yesterday="累";l.Tick(33,0,false);Assert(l.Pose=="listen","yesterday");
+        l.Tick(2700,2700,false);Assert(l.Pose=="stretch"&&l.RestReminder.Expanded&&!l.WaterReminder.Pending,"rest while reading");
+        l.RestReminder.Complete();
+        l.Tick(2700,5400,false);Assert(l.Pose=="offer"&&l.RestReminder.Expanded&&l.WaterReminder.Expanded,"both due while reading");
+        l.WaterReminder.Snooze();
+        l.Tick(WorkReminder.CardSeconds,0,false);
+        Assert(l.RestReminder.Pending&&!l.RestReminder.Expanded&&!l.WaterReminder.Pending,"rest marker");
+        l.RestReminder.Expand();l.RestReminder.Complete();
+        l.Tick(WorkReminder.SnoozeMinutes*60-WorkReminder.CardSeconds,0,false);
+        Assert(!l.RestReminder.Pending&&l.WaterReminder.Expanded&&l.Pose=="offer","water returns once");
+        l.Remind=false;l.Tick(7200,0,false);Assert(!l.ShowReminders&&!l.WaterReminder.Pending,"reminders off");
+        l=NewLife();l.ObserveVideo(VideoSignal.Playing,0);l.Tick(7200,7200,false);
+        Assert(l.ShowReminders&&l.WaterReminder.Pending&&l.RestReminder.Pending&&!l.WaterReminder.Expanded&&!l.RestReminder.Expanded&&l.Pose=="knees"&&l.Bubble=="","quiet watch markers");
+        l.ObserveVideo(VideoSignal.Paused,7200);l.Tick(0,0,false);
+        Assert(l.WaterReminder.Expanded&&l.RestReminder.Expanded,"both watch cards");
+        l.WaterReminder.Complete();l.RestReminder.Collapse();
+        l.ObserveVideo(VideoSignal.Playing,7201);l.Tick(1,0,false);
+        l.ObserveVideo(VideoSignal.Paused,7202);l.Tick(1,0,false);
+        Assert(!l.WaterReminder.Pending&&l.RestReminder.Pending&&!l.RestReminder.Expanded,"watch replay duplicated reminders");
+        l=NewLife();l.Days=7;
+        for(int j=0;j<60;j++)l.Tick(1,0,false);
+        Assert(l.Bubble==""&&l.Pose=="desk","anniversary during typing");
+        l.Tick(40,40,false);Assert(l.Pose=="flowers","anniversary after a pause");
         foreach(int h in new[]{12,18,23}){
-            l=NewLife();l.Clock=()=>new DateTime(2026,6,1,h,10,0);l.Tick(33,0,false);
+            l=NewLife();l.Clock=()=>new DateTime(2026,6,1,h,10,0);l.Tick(33,33,false);
             Assert(l.Pose==(h==12?"eat":h==18?"wave":"pillow"),"schedule");
         }
-        l=NewLife();for(int j=0;j<50;j++)l.Tick(1,0,false);
-        Assert(l.Pose=="read","busy reading");
+        l=NewLife();bool reading=false;
+        for(int j=0;j<1800;j++){
+            l.Tick(1,0,false);reading|=l.Pose=="read";
+            Assert(l.Bubble==""&&(l.Pose=="desk"||l.Pose=="read"),"busy posture");
+        }
+        Assert(reading,"busy reading");
         l=NewLife();l.Tick(17,7,false);Assert(l.Pose=="desk","no automatic eye contact at the desk");
         l=NewLife();l.Talking=true;
         l.Tick(1900,2,false);Assert(l.Pose=="desk","no walk or unsolicited messages during chat");
@@ -72,7 +134,7 @@ internal static class Verification
         foreach(string mood in new[]{"happy","shy","concern","tired","relax","curious","calm"}){
             l.Emotion(mood);l.Reply("……嗯。");Assert(l.Pose=="desk"&&l.Generation==0,"mood "+mood);
         }
-        l=NewLife();l.Talking=true;l.ReactToMessage("换个地方走走");Assert(l.Pose=="walk","ask walk");
+        l=NewLife();l.Talking=true;l.ReactToMessage("换个地方走走");Assert(l.Pose=="desk","walk command retired");
         l.ReactToMessage("先别走");Assert(l.Pose=="desk","stop here");
         l.ReactToMessage("一起专注25分钟");Assert(l.Focusing&&l.FocusLeft==1500&&l.Pose=="read","focus");
         l.Tick(1499,0,false);Assert(l.Pose=="read","quiet");l.Tick(2,0,false);
@@ -82,7 +144,7 @@ internal static class Verification
         l.ReactToMessage("一起专注四十五分钟");Assert(l.FocusLeft==2700,"chinese duration");
         l.ReactToMessage("取消专注");Assert(!l.Focusing,"cancel focus");
         l.ReactToMessage("一起专注１５分钟");Assert(l.FocusLeft==900,"wide duration");
-        l=NewLife();l.Roam=false;l.ReactToMessage("换个地方走走");Assert(l.Pose!="walk","respect fixed position");
+        l=NewLife();l.ReactToMessage("换个地方走走");Assert(l.Pose!="walk","respect fixed position");
         l.Act("read");
         foreach(string passive in new[]{"我今天去散步了","我想换个地方工作","我刚刚戴上帽子了","他说晚安",
                 "我回来的路上下雨了","为什么要喝水？","我刚才喝水了","我刚才和朋友牵手了","不要牵手",
@@ -95,30 +157,15 @@ internal static class Verification
         l.Focus(15);l.ReactToMessage("不要结束专注");l.ReactToMessage("我不想结束专注");
         Assert(l.Focusing&&l.Pose=="read","negated focus command");
         l=NewLife();l.Act("stand");
-        for(int j=0;j<349;j++)l.Tick(.1,0,false);
-        l.Touch("shoulder");l.Tick(.3,0,false);
-        Assert(l.Pose=="stand"&&l.Bubble.Length>0,"busy boundary must not change a touch");
+        for(int j=0;j<60;j++)l.Tick(1,0,false);
+        l.Tap(false);l.Tick(.3,0,false);
+        Assert(l.Pose=="stand"&&l.Bubble.Length>0,"busy work must not override manual standing");
         l.Act("nap");l.Act("pat");
-        Assert(l.Pose=="sleep"&&l.Napping&&l.Bubble=="……嗯。我还在。","menu touch while napping");
-        var timing=new Random(4721);
-        int withPauses=0;
-        for(int n=0;n<240;n++){
-            int pace=n%3==0?10:n%3==1?30:90;
-            double x=n%4==0?300:n%4==1?600:n%4==2?0:65, span=10+n%28,dt=.032;
-            var t=new Trail(x,0,600,pace,span,n%5==0?2.5:n%5==1?.4:1,timing);
-            double maxStep=0,pausedFor=0;
-            for(double s=0;s<span;s+=dt){
-                double old=t.X;t.Step(dt);
-                if(t.Rest=="pause"&&t.X==old)pausedFor+=dt;
-                maxStep=Math.Max(Math.Abs(t.X-old),maxStep);
-                if(t.X<-.001||t.X>600.001||(t.X-old)*(t.Leftward?-1:1)<-.0001)throw new Exception("turnback or bounds");
-            }
-            Assert(t.Stops>0&&maxStep<=pace*dt+.001,"pace "+n);
-            Assert(t.Complete&&Math.Abs(t.X-x)>=10&&Math.Abs(t.X-t.Destination)<.01,"settle "+n);
-            if(pausedFor>1)withPauses++;
-        }
-        Assert(withPauses>195,"walking pauses");
-        log.AppendLine("Life, interactions and 240 one-way trails OK: "+count+" checks, "+withPauses+" paused en route");
+        Assert(l.Pose=="sleep"&&l.Napping&&l.Bubble=="……嗯，我还在","menu touch while napping");
+        l=new Life(new Dictionary<string,string>{{"Roam","True"},{"walkMin","1"},{"walkMax","1"},{"talk","0"},{"Remind","False"}});
+        l.Clock=()=>new DateTime(2026,6,6,9,10,0);
+        for(int n=0;n<1440;n++){l.Tick(60,180,false);Assert(l.Pose!="walk","legacy preferences must stay in place");}
+        log.AppendLine("Life, tap reactions, fixed position OK: "+count+" checks");
     }
     static void CheckChat(StringBuilder log){
         string dir=Path.Combine(Environment.CurrentDirectory,"mock-"+Guid.NewGuid().ToString("N"));
@@ -126,22 +173,31 @@ internal static class Verification
         Assert(mock.FirstRun&&!mock.Online&&!mock.HasKey,"clean offline launch");
         mock.SetProfile("小青","喜欢雨声");
         Life quiet=NewLife();quiet.Record=mock.Record;
-        quiet.Touch("shoulder");quiet.Touch("hold");
+        quiet.Tap(false);quiet.Tap(true);
         Assert(mock.Diary.Count==1&&mock.Diary[0].Text.Contains("碰了我")&&!mock.Diary[0].Text.Contains("摸了"),"different touches in diary");
-        quiet.Touch("head");Assert(mock.Diary[0].Text.Contains("摸了摸我的头"),"pat in diary");
+        quiet.Pat();Assert(mock.Diary[0].Text.Contains("摸了摸我的头"),"pat in diary");
         Func<string,string> send=s=>mock.ReplyAsync(s).GetAwaiter().GetResult();
         Assert(send("我是谁？").Contains("小青"),"nickname");
         send("记住，我喜欢热可可");
         Assert(send("你记得我喜欢什么吗？").Contains("热可可"),"likes");
         send("我昨天很累了");
         Assert(mock.YesterdayMood=="累","recorded mood");
+        var morning=NewLife();
+        DateTime now=new DateTime(2028,1,1,20,0,0);
+        morning.Clock=()=>now;
+        var overnight=new ChatStore(Path.Combine(dir,"overnight"),morning.Clock);
+        overnight.ConnectCare(morning);
+        overnight.ReplyAsync("今天有点累").GetAwaiter().GetResult();
+        now=now.Date.AddDays(1).AddHours(9);
+        morning.Tick(33,5,false);
+        Assert(morning.Pose=="listen"&&morning.Bubble.Contains("累"),"yesterday");
         foreach(string q in new[]{"陪我工作","早安","你好","摸摸头","想牵手","给你一个饭团","我想静静","你能画只猫吗","想和你喝水","晚安"}){
             var line=send(q);
             Assert(line.Length>0&&!line.Contains("模型")&&!line.Contains("离线")&&!line.Contains("AI"),"natural chat "+q);
         }
         var reloaded=new ChatStore(dir);
         Assert(reloaded.History.Count==28&&reloaded.Diary.Count==1&&reloaded.Memories.Count>=2,"persistence");
-        reloaded.ClearHistory();reloaded.DeleteDiary(DateTime.Today);reloaded.Record("walk");
+        reloaded.ClearHistory();reloaded.DeleteDiary(DateTime.Today);reloaded.Record("read");
         var recovered=new ChatStore(dir);
         Assert(recovered.Diary.Count==0&&recovered.History.Count==0&&recovered.Memories.Count>=2,"local deletion");
         recovered.Reset();
@@ -158,9 +214,6 @@ internal static class Verification
             DeskLids.Amount(21.55,0)==0&&DeskLids.Amount(0,1)==1,"soft eyes");
         VerifyDesk(art);
         VerifyBook(art);
-        var turns=new HashSet<Frame>();
-        for(int j=0;j<9;j++)turns.Add(art.Steps.Turn((j+.5)/9));
-        Assert(turns.Count==8,"turn angles");
         double prior=181;
         foreach(Frame bend in art.Floor){
             Assert(bend.Height<prior&&prior-bend.Height<=21&&Math.Abs(bend.Pivot)+bend.Width*.5<80,"floor transition");
@@ -168,9 +221,9 @@ internal static class Verification
         }
         Assert(prior-art.Still[2].Height<=21,"grounded seat");
         string[] animations={"look","tilt","smile","shy","hair","wave","offer","hand","drawing","flowers","listen","yawn",
-             "walk","walk","walk","walk","walk","walk","walk","walk","walk","walk","walk","walk",
-             "walk","walk","walk","walk","desk","desk","desk","desk","hair","pillow","read","sleep",
-             "stand","walk","walk","aside","drink","eat","pillow","pillow","pillow","knees","stretch","desk"};
+             "look","tilt","smile","shy","hair","wave","offer","hand","drawing","flowers","listen","yawn",
+             "aside","aside","aside","aside","desk","desk","desk","desk","hair","pillow","read","sleep",
+             "stand","read","hand","aside","drink","eat","pillow","pillow","pillow","knees","stretch","desk"};
         var output=new RenderTargetBitmap(1440,880,96,96,PixelFormats.Pbgra32);
         var visual=new DrawingVisual();var distinct=new HashSet<string>();
         using(var dc=visual.RenderOpen()){
@@ -178,12 +231,10 @@ internal static class Verification
             for(int i=0;i<animations.Length;i++){
                 double age=i==33?2:i==42?4.5:i==43?7:i==44?13:i==34?5.6:.85;
                 var a=new Actor{Art=art,Pose=animations[i],Age=age,Time=i*.21};
-                if(i>=12&&i<24){
-                    a.StepsTaken=(i-12)*Stride.Cycle/12;
-                }
-                if(i>=24&&i<28)a.Turn=(i-24)*.16;
+                if(i>=12&&i<24)a.FaceRight=true;
+                if(i>=24&&i<28)a.Age=(i-24)*.22;
                 if(i>=28&&i<32)a.Transition=i-28;
-                if(i==37||i==38){a.Rest="pause";a.RestAge=i-36.75;a.Leftward=true;}
+                if(i==38)a.HeartUntil=a.Time+1.55;
                 a.Measure(new Size(120,218));a.Arrange(new Rect(0,0,120,218));a.UpdateLayout();
                 var bmp=new RenderTargetBitmap(120,218,96,96,PixelFormats.Pbgra32);bmp.Render(a);
                 if(i>=12&&i<24){
@@ -195,15 +246,16 @@ internal static class Verification
                 dc.DrawImage(bmp,new Rect(120*(i%12),220*(i/12),120,218));
             }
         }
-        Assert(distinct.Count==12,"step count");
+        Assert(distinct.Count==12,"distinct reactions");
         output.Render(visual);var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(output));
         using(var file=File.Create("sheet"+art.Id+".png"))png.Save(file);
     }
     // Use two different clocks (blink and idle age). Testing the same frame
     // twice would miss the old full-painting changes at 8 s and during a blink.
     static void VerifyDesk(Wardrobe art){
-        const int w=370,h=344;
-        var bounds=DeskLids.Bounds(art.Id);
+        const int w=370;
+        int h=art.Id==Wardrobe.Chibi?440:344;
+        var bounds=art.Id==Wardrobe.Chibi?ChibiEyes.DeskBounds:DeskLids.Bounds(art.Id);
         var a=new Actor{Art=art,Pose="desk",Zoom=2.5};
         var old=new byte[w*h*4];var now=new byte[old.Length];
         Rect fixedPose=Rect.Empty;
@@ -240,7 +292,7 @@ internal static class Verification
     // Compare the pixels of the actual program. During a page turn the face,
     // clothes, hands, feet and chair must remain exactly fixed.
     static void VerifyBook(Wardrobe art){
-        const int width=380,height=758;
+        int width=art.Id==Wardrobe.Chibi?500:380,height=art.Id==Wardrobe.Chibi?880:758;
         var f=art.Still[3];
         var source=BookPage.Bounds(art.Id);
         var board=new DrawingVisual();

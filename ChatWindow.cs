@@ -19,6 +19,8 @@ internal sealed partial class ChatWindow : Window
 
     private readonly Grid root = new Grid(), stage = new Grid(), overlay = new Grid();
     private readonly DockPanel surface = new DockPanel();
+    private readonly Grid grips = new Grid();
+    private readonly FrameworkElement heading;
     private readonly TextBlock days = Label("", 12, "muted");
     private readonly UniformGrid tabs = new UniformGrid { Rows = 1, Columns = 3 };
     private readonly TextBlock noticeText = Label("", 12);
@@ -62,7 +64,7 @@ internal sealed partial class ChatWindow : Window
         this.store = store;
         this.onReply = onReply;
         this.connection = connection;
-        Title = connection ? "设置 · AI 连接" : "凌波丽 · 陪伴";
+        Title = connection ? CompanionName.Product + " · AI 连接" : CompanionName.Display + " · 陪伴";
         FontFamily = new FontFamily("Microsoft YaHei UI, Microsoft YaHei, Segoe UI");
         FontSize = 14;
         WindowStyle = WindowStyle.None;
@@ -92,9 +94,17 @@ internal sealed partial class ChatWindow : Window
         main.Margin = new Thickness(7);
         root.Children.Add(main);
         // Only the top band starts a move. The composer and journal remain selectable.
-        var heading = connection ? ConnectionTitle() : Header();
+        heading = connection ? ConnectionTitle() : Header();
         DockPanel.SetDock(heading, Dock.Top);
         surface.Children.Add(heading);
+        if (!connection)
+        {
+            quickBar = QuickHeader();
+            quickBar.Visibility = Visibility.Collapsed;
+            DockPanel.SetDock(quickBar, Dock.Top);
+            surface.Children.Add(quickBar);
+            SizeChanged += delegate { if (quick) FollowPet(Companion); };
+        }
         nav = PanelBox(tabs, "subtle", 11, new Thickness(3), "line");
         nav.Margin = new Thickness(14, 0, 14, 0);
         DockPanel.SetDock(nav, Dock.Top);
@@ -120,11 +130,14 @@ internal sealed partial class ChatWindow : Window
         };
         dismiss.Interval = TimeSpan.FromSeconds(4);
         dismiss.Tick += delegate { ClearNotice(); };
-        Activated += delegate { collapse.Stop(); RefreshSharingTip(); };
+        Activated += delegate { collapse.Stop(); RefreshSharingTip(); QuickStatus(); };
         Deactivated += delegate { ScheduleCollapse(); };
         ContextMenuOpening += delegate { menuDepth++; collapse.Stop(); };
         ContextMenuClosing += delegate { menuDepth = Math.Max(0, menuDepth - 1); ScheduleCollapse(); };
         Closing += InterceptClose;
+        IsVisibleChanged += delegate {
+            if (!IsVisible && windowShare != null) CloseSheet();
+        };
         PreviewKeyDown += delegate(object sender, KeyEventArgs e) {
             if (e.Key != Key.Escape) return;
             e.Handled = true;
@@ -156,7 +169,7 @@ internal sealed partial class ChatWindow : Window
 
     private void Remember()
     {
-        if (connection || !hadPosition) return;
+        if (connection || quick || !hadPosition) return;
         store.SaveUi("chatWidth", Width.ToString("R", CultureInfo.InvariantCulture));
         store.SaveUi("chatHeight", Height.ToString("R", CultureInfo.InvariantCulture));
         store.SaveUi("chatX", Left.ToString("R", CultureInfo.InvariantCulture));
@@ -164,10 +177,18 @@ internal sealed partial class ChatWindow : Window
         store.Flush();
     }
 
+    private Window Companion
+    {
+        get
+        {
+            var pet = Application.Current == null ? null : Application.Current.MainWindow;
+            return pet == this ? null : pet;
+        }
+    }
+
     private void Place()
     {
-        var pet = Application.Current == null ? null : Application.Current.MainWindow;
-        if (pet == this) pet = null;
+        var pet = Companion;
         work = Shell.Area(pet);
         LimitSize();
         if (!hadPosition)
@@ -216,6 +237,9 @@ internal sealed partial class ChatWindow : Window
     {
         var bar = new DockPanel { Background = Brushes.Transparent, Margin = new Thickness(18, 13, 12, 12) };
         var buttons = Row();
+        quickButton = TextButton("快捷聊天", delegate { OpenPage("quick"); });
+        quickButton.ToolTip = "回到她身旁继续聊";
+        buttons.Children.Add(quickButton);
         themeButton = Tool(dark ? "sun" : "moon", dark ? "切换浅色" : "切换深色", delegate {
             Theme(!dark);
             store.SaveUi("chatDark", dark ? "1" : "0");
@@ -227,7 +251,7 @@ internal sealed partial class ChatWindow : Window
         bar.Children.Add(buttons);
         bar.Children.Add(Spaced(Portrait(44), 0, 0, 11, 0));
         var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        names.Children.Add(Label("凌波丽", 17, "ink", true));
+        names.Children.Add(Label(CompanionName.Display, 17, "ink", true));
         var subline = Row();
         var serial = Label("00", 11.5, "accentInk", true);
         serial.FontFamily = new FontFamily("Consolas");
@@ -258,13 +282,14 @@ internal sealed partial class ChatWindow : Window
 
     private void Grip()
     {
+        root.Children.Add(grips);
         var lines = new System.Windows.Shapes.Path {
             Data = Geometry.Parse("M1,8 L8,1 M6,8 L8,6"), StrokeThickness = 1.4,
             HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
             Margin = new Thickness(0,0,16,15), IsHitTestVisible = false
         };
         lines.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "faint");
-        root.Children.Add(lines);
+        grips.Children.Add(lines);
         // Transparent hit targets along all edges, with a larger corner grip.
         for (int h = -1; h <= 1; h++) for (int v = -1; v <= 1; v++)
         {
@@ -309,7 +334,7 @@ internal sealed partial class ChatWindow : Window
                 }
             };
             thumb.DragCompleted += delegate { resized = true; Clamp(); Remember(); };
-            root.Children.Add(thumb);
+            grips.Children.Add(thumb);
         }
     }
 
@@ -321,7 +346,8 @@ internal sealed partial class ChatWindow : Window
     private void Tabs()
     {
         tabs.Children.Clear();
-        nav.Visibility = page == "intro" ? Visibility.Collapsed : Visibility.Visible;
+        nav.Visibility = quick || page == "intro" ? Visibility.Collapsed : Visibility.Visible;
+        quickButton.Visibility = page == "chat" ? Visibility.Visible : Visibility.Collapsed;
         string[] ids = { "chat", "diary", "memory" };
         string[] captions = { "聊天", "日记", "记忆" };
         for (int i = 0; i < ids.Length; i++)
@@ -342,18 +368,33 @@ internal sealed partial class ChatWindow : Window
     public void OpenPage(string target)
     {
         if (closing || connection || target == "ai" || target == "connection") return;
-        if (!IsVisible)
+        // Switching layouts must also work while a reply is in flight. Keep the
+        // live composer, pending message and callbacks attached to this window.
+        bool compact = target == "quick";
+        if (compact) target = "chat";
+        if (overlay.Visibility != Visibility.Visible && (!busy || target == "chat"))
         {
-            Place();
-            WindowState = WindowState.Normal;
-            Show();
+            if (!compact && target == "chat" && store.FirstRun && page != "chat") target = "intro";
+            bool switching = quick != compact;
+            if (switching) SetQuick(compact);
+            if (target != "chat" || page != "chat" || managing)
+            {
+                if (compact) managing = false;
+                RequestPage(target);
+            }
+            else if (switching) LayoutConversation();
         }
-        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        if (quick) FollowPet(Companion);
+        else if (!IsVisible || !hadPosition) Place();
+        WindowState = WindowState.Normal;
+        if (!IsVisible) Show();
         Activate();
-        if (overlay.Visibility == Visibility.Visible || busy) return;
-        target = target == "chat" && store.FirstRun ? "intro" : target;
-        RequestPage(target);
-        if (page == "chat" && composer != null) composer.Focus();
+        if (overlay.Visibility != Visibility.Visible && page == "chat" && composer != null)
+        {
+            HeaderState();
+            composer.Focus();
+            if (!quick) threadScroll.ScrollToEnd();
+        }
     }
 
     private void RequestPage(string target)
@@ -434,6 +475,7 @@ internal sealed partial class ChatWindow : Window
     {
         if (closing) return;
         closing = true;
+        if (windowShare != null) CloseSheet();
         collapse.Stop();
         dismiss.Stop();
         if (password != null) password.Clear();

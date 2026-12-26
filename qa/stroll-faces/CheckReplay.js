@@ -1,7 +1,8 @@
 // Offline smoke test, using only Node built-ins. This does not launch a browser.
 'use strict';
 const fs=require('node:fs'), vm=require('node:vm'), path=require('node:path'), assert=require('node:assert/strict');
-const html=fs.readFileSync(process.argv[3]||path.join(__dirname,'凌波丽散步回放.html'),'utf8');
+const replay=path.join(__dirname,'绫波丽散步回放.html');
+const html=fs.readFileSync(process.argv[3]||(fs.existsSync(replay)?replay:path.join(__dirname,'凌波丽散步回放.html')),'utf8');
 assert(!html.includes('@@REPLAY@@')&&!/(?:https?:|\bfetch\s*\(|<link\b)/i.test(html));
 const data=html.split('<script id="recording" type="application/json">')[1].split('</script>')[0];
 const film=JSON.parse(data), script=html.split('<script>')[1].split('</script>')[0];

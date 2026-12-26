@@ -1,4 +1,6 @@
 # Keep uploaded references, local settings and backups private.
+语音/
+*.wav
 /参考图/
 /备份/
 settings.ini*

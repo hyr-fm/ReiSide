@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>凌波丽 · 散步回放</title>
+<title>绫波丽 · 散步回放</title>
 <style>
 *{box-sizing:border-box}
 :root{color-scheme:light;--paper:#f4f6f8;--panel:#fff;--ink:#223748;--soft:#61768a;--line:#dce4ea;--accent:#43678a;--select:#e7f0f9;--point:#ad4451;--ground:#eaf3f9;--horizon:#7994a4;--wash:#ffffffcf}
@@ -115,7 +115,7 @@ kbd{font:12px/1.5 "Segoe UI",sans-serif;background:var(--panel);padding:1px 6px;
       <path d="M1 29h14m18 0h14M4 12V5h8m24 0h8v7M4 46v7h8m24 0h8v-7"/>
       <circle cx="24" cy="29" r="4.3" fill="var(--point)" stroke="none"/>
     </svg>
-    <div><div class="serial">AYANAMI REI &nbsp; / &nbsp; 2.0</div><h1>凌波丽 · 散步回放</h1></div>
+    <div><div class="serial">AYANAMI REI &nbsp; / &nbsp; 2.0</div><h1>绫波丽 · 散步回放</h1></div>
   </div>
   <div class="options">
     <div class="segment" role="group" aria-label="画面背景">

@@ -2,7 +2,7 @@ using System;
 using System.Windows;
 using System.Windows.Media;
 
-// All points are measured on the fourth (downcast) painting of each desk sheet.
+// Measure the lids on each outfit's fixed, downcast desk drawing.
 // Only the upper lids move. The original irises stay in the painting underneath.
 internal static class DeskLids
 {
@@ -68,10 +68,17 @@ internal static class DeskLids
         new[]{new Lid(1465.8,201.3,1483,204.5,199.6,205.7,0xE7C2BA),new Lid(1502.5,192,1532,184.8,188.5,197,0xF1CEC6)},
         new[]{new Lid(1470.8,204.9,1487,208.4,202.6,208.5,0xD6B8B3),new Lid(1504.8,186.8,1529.4,176.4,181,191.8,0xEED2CB)},
         new[]{new Lid(1459.6,204.7,1473.3,208.8,203.1,208.8,0xD9C0BD),new Lid(1487.7,191.5,1514.7,181,186.6,197,0xE8C2BD)},
-        new[]{new Lid(1461.5,202.8,1474.3,206.3,201.7,206.6,0xCAB3B3),new Lid(1491.1,190.6,1517.6,180.6,185.8,196.6,0xE8C0BB)}
+        new[]{new Lid(1461.5,202.8,1474.3,206.3,201.7,206.6,0xCAB3B3),new Lid(1491.1,190.6,1517.6,180.6,185.8,196.6,0xE8C0BB)},
+        // The downcast drawing is packed at (450,40) in base6.
+        new[]{new Lid(562.4,200.2,580.2,203,198.5,205.8,0xE0C5BD),new Lid(598.9,190.9,628,184,187.8,196.7,0xE6D1C9)}
     };
+    static readonly Lid[] McEva={
+        new Lid(572,278.7,586,275.6,275.2,280.6,0xDAB9B1),
+        new Lid(603.9,264.8,624.5,253.3,258.6,266,0xEACEC2)
+    };
+    static Lid[] Pair(int id){return id==Wardrobe.McEva?McEva:Pairs[id];}
     public static Rect Bounds(int id){
-        var p=Pairs[id];
+        var p=Pair(id);
         return new Rect(p[0].l.X-4,p[1].r.Y-6,p[1].r.X-p[0].l.X+8,p[0].lower-p[1].r.Y+12);
     }
     public static void Draw(DrawingContext dc,int id,Rect crop,Rect dest,double amount){
@@ -79,7 +86,7 @@ internal static class DeskLids
         double sx=dest.Width/crop.Width,sy=dest.Height/crop.Height;
         dc.PushTransform(new MatrixTransform(sx,0,0,sy,dest.X-crop.X*sx,dest.Y-crop.Y*sy));
         dc.PushOpacity(Ease(amount*4));
-        foreach(var lid in Pairs[id])lid.Paint(dc,amount);
+        foreach(var lid in Pair(id))lid.Paint(dc,amount);
         dc.Pop();dc.Pop();
     }
 }

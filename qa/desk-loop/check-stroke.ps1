@@ -5,8 +5,10 @@ $refs=@('System','System.Core','System.Drawing','System.Windows.Forms','System.X
 $files=Get-ChildItem -LiteralPath $root,(Join-Path $root 'src') -File -Filter '*.cs' | Select-Object -ExpandProperty FullName
 $probe=Join-Path $PSScriptRoot 'StrokeProbe.cs'
 $out=Join-Path $PSScriptRoot 'StrokeProbe.exe'
-$names=@('poses','art\continuity\winter','art\continuity\duffle','art\pilot','art\base2','art\base3','art\base4','art\base5','art\continuity\sit0','art\feel01','art\action0')
+$names=@('poses','art\continuity\winter','art\continuity\duffle','art\pilot','art\base2','art\base3','art\base4','art\base5','art\mcd-eva\base22','art\continuity\sit0','art\feel01','art\action0')
 foreach($outfit in 0..5){$names+="art\dream$outfit"}
+$names+='art\radio-fila\base6'
+foreach($part in 'Base','Daily','Face','Gift','Hands','Cozy','Seat','Turn'){$names+="art\chibi\q23$part"}
 $assets=foreach($name in $names){
     $file=Get-Item -LiteralPath (Join-Path $root "$name.png")
     "/resource:$($file.FullName),$($file.Name)"

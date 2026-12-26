@@ -115,13 +115,13 @@ internal static partial class Probe {
     static void Run(){
         using(csv=new StreamWriter("path.csv",false,new UTF8Encoding(true))){
             csv.WriteLine("look,scale,speed,left,ticks,walking,distinct,held_ticks,max_held_travel,midstance_spread");
-            for(int id=0;id<6;id++){
+            foreach(int id in Appearances()){
                 actor=(FrameworkElement)Make("Actor");
                 Set(actor,"Art",Make("Wardrobe",id));Set(actor,"Pose","walk");
                 foreach(bool left in new[]{false,true}){
                     Record(id,1,25,left,1,32,true);
                     foreach(double z in new[]{.4,1.4,2.5})foreach(int speed in new[]{10,25,90})
-                        Record(id,z,speed,left,3+id,speed==90?27:40,id==2&&speed==25);
+                        Record(id,z,speed,left,3+id,speed==90?27:40,(id==2||id==22||id==23)&&speed==25);
                 }
             }
         }

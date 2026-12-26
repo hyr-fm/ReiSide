@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -33,6 +34,14 @@ internal sealed partial class ChatWindow
         if (!b.IsEnabled) throw new Exception("Not enabled: "+name);
         b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,b));
     }
+    static bool DialogHeight(ChatWindow window,double desired)
+    {
+        // 410 DIP falls halfway between two physical pixels at 125%.
+        double scale=VisualTreeHelper.GetDpi(window).DpiScaleY;
+        double target=Math.Min(desired,window.MaxHeight);
+        Console.WriteLine("Dialog height {0} DIP, requested {1}, scale {2}",window.Height,target,scale);
+        return Math.Abs(window.Height-target)*scale<=.500001;
+    }
     static void Pump()
     {
         var frame=new DispatcherFrame();
@@ -64,8 +73,10 @@ internal sealed partial class ChatWindow
             w.MoodChanged+=m=>mood=m;
             w.Navigate("intro");
             w.Snapshot("intro",428,570);
-            Click(w.stage,"先跳过");w.Snapshot("chat",428,570);
-            Assert(!s.FirstRun && s.Nickname.Length==0 && w.page=="chat","intro skip");
+            Click(w.stage,"就这样叫我");Pump();
+            Assert(s.FirstRun && w.page=="intro" && w.noticeText.Text.Contains("以后再说吧"),"empty name offers the same choice");
+            Click(w.stage,"以后再说吧");w.Snapshot("chat",428,570);
+            Assert(!s.FirstRun && s.Nickname.Length==0 && w.page=="chat" && reply=="嗯，不着急","intro defer");
             Assert(w.phrases.Visibility==Visibility.Visible && w.phraseToggle.Visibility==Visibility.Collapsed,"empty chat shows starters");
             w.Theme(true);w.Snapshot("short-dark",428,570);w.Theme(false);
             w.Snapshot("short-small",348,410);
@@ -80,7 +91,7 @@ internal sealed partial class ChatWindow
             w.Snapshot("short-draft",428,570);
             w.composer.Clear();Click(w.stage,"常用短句");Pump();Click(w.stage,"收起");Pump();
             Assert(w.phrases.Visibility==Visibility.Collapsed && w.phraseToggle.Visibility==Visibility.Visible,"fold quick phrases");
-            foreach(var sentence in new[]{"牵牵手","给我画只猫","换个地方走走","坐下来吧","有点累了","今天很开心"}){
+            foreach(var sentence in new[]{"牵牵手","给我画只猫","歪歪头","坐下来吧","有点累了","今天很开心"}){
                 Click(w.stage,"常用短句");Pump();Click(w.stage,sentence);Pump();
                 Assert(w.composer.Text==sentence && s.History.Count==0 && !w.busy,"prefill "+sentence);
                 w.composer.Clear();
@@ -110,6 +121,20 @@ internal sealed partial class ChatWindow
             w.Snapshot("memory-filled",428,570);
             Click(w.stage,"删除");w.Snapshot("memory-delete",428,570);Click(w.overlay,"删除记忆");
             Assert(s.Memories.Count==1,"delete memory");
+            w.Snapshot("plan-empty",348,410);
+            Click(w.stage,"新增记忆");Pump();
+            Click(w.overlay,"安排");
+            Find<TextBox>(w.overlay,"内容").Text="明天下午三点面试";
+            w.Snapshot("plan-small",348,410);
+            Click(w.overlay,"保存");w.Snapshot("plan-saved",428,570);
+            Assert(s.Memories[0].Category=="安排" && s.Memories[0].Text.Contains("面试"),"add dated plan");
+            string planId=s.Memories[0].Id;
+            Click(w.stage,"编辑");Pump();
+            Find<TextBox>(w.overlay,"内容").Text="后天上午九点面试";
+            Click(w.overlay,"保存");w.Snapshot("plan-changed",348,410);
+            Assert(s.Memories[0].Id==planId && s.Memories[0].Text.Contains("09:00"),"reschedule plan");
+            Click(w.stage,"删除");Pump();Click(w.overlay,"删除记忆");
+            Assert(s.Memories.Count==1,"delete dated plan");
             Click(w.nav,"日记");w.Snapshot("diary",428,570);
             Click(w.stage,"编辑");w.Snapshot("diary-edit",428,570);
             Find<TextBox>(w.overlay,DateTime.Today.ToString("yyyy.MM.dd")).Text="一张纸，一盏灯。";
@@ -122,13 +147,21 @@ internal sealed partial class ChatWindow
             Click(w.nav,"聊天");w.Snapshot("draft",428,570);
             var c=new ChatWindow(s,null,true);
             c.Snapshot("ai",456,410);
-            Assert(c.nav.Parent==null && !c.CanCollapse() && c.Title=="设置 · AI 连接","separate settings");
+            Assert(c.nav.Parent==null && !c.CanCollapse() && c.Title=="ReiSide · 绫波丽 · AI 连接","separate settings");
             Find<CheckBox>(c.stage,"使用 AI 模型").IsChecked=true;
             c.Snapshot("ai-active",456,650);
             Click(c.stage,"本机");
             c.Snapshot("ai-local",456,650);
+            Find<CheckBox>(c.stage,"允许 AI 主动关心").IsChecked=true;
+            c.Snapshot("ai-care",456,650);
+            Find<CheckBox>(c.stage,"向模型分享记忆").IsChecked=true;
             c.Snapshot("ai-small",348,410);
+            var heading=Components<TextBlock>(c.root).Single(t=>t.Text==c.Title);
+            Assert(heading.ActualHeight<heading.FontSize*2 && VisualTreeHelper.GetClip(heading)==null,"settings title fits smallest width");
+            Find<Button>(c.stage,"减少每日上限").BringIntoView();
+            c.Snapshot("ai-care-small",348,410);
             Click(c.stage,"保存设置");c.Snapshot("ai-confirm",456,650);
+            c.Snapshot("ai-confirm-small",348,410);
             Click(c.overlay,"取消");
             c.Theme(true);c.Snapshot("ai-dark",456,650);
             Click(c.stage,"取消");
@@ -145,6 +178,11 @@ internal sealed partial class ChatWindow
             Click(w.stage,"清空");w.Snapshot("chat-reset",348,410);Click(w.overlay,"清空记录");
             Assert(s.History.Count==0 && s.Memories.Count>0,"clear history only");
             w.Snapshot("chat-empty-dark",348,410);
+            Assert(!Components<TextBlock>(w.thread).Any(t=>t.Text.Contains("小蓝")),"reserved greeting");
+            s.Affection=25;
+            w.RefreshThread(false);
+            w.Snapshot("chat-empty-familiar",348,410);
+            Assert(Components<TextBlock>(w.thread).Any(t=>t.Text.Contains("小蓝")) && s.History.Count==0,"familiar local greeting");
             Click(w.nav,"记忆");w.Snapshot("memory-dark",348,410);
             Click(w.stage,"重置陪伴关系");w.Snapshot("reset",348,410);Click(w.overlay,"确认重置");
             Assert(s.Diary.Count==0 && s.Memories.Count==0 && s.FirstRun && s.Nickname=="","reset");
@@ -157,6 +195,7 @@ internal sealed partial class ChatWindow
                 Assert(w.IsVisible && w.page=="intro","first contact");
                 Find<TextBox>(w.stage,"昵称").Text="小凌";
                 Click(w.stage,"就这样叫我");Pump();
+                Assert(reply=="……小凌，我记住了","intro reply");
                 Assert(s.Nickname=="小凌" && w.CanCollapse(),"intro nickname, can collapse");
                 w.composer.Text="草稿";
                 Assert(!w.CanCollapse(),"draft prevents collapse");
@@ -198,13 +237,13 @@ internal sealed partial class ChatWindow
                 var chatWidth=s.ReadUi("chatWidth","absent");
                 var oldProvider=s.Provider;
                 visitor=delegate(ChatWindow d){
-                    Assert(d.Height<=410,"compact when offline");
+                    Assert(DialogHeight(d,410),"compact when offline");
                     Find<CheckBox>(d.stage,"使用 AI 模型").IsChecked=true;
-                    Assert(d.Height==Math.Min(650,d.MaxHeight),"expanded when enabled");
+                    Assert(DialogHeight(d,650),"expanded when enabled");
                     Click(d.stage,"OpenAI");
                     d.password.Password="placeholder";
                     Find<CheckBox>(d.stage,"使用 AI 模型").IsChecked=false;
-                    Assert(d.password.Password.Length==0 && d.Height<=410,"hidden credential cleared");
+                    Assert(d.password.Password.Length==0 && DialogHeight(d,410),"hidden credential cleared");
                     Click(d.stage,"保存设置");
                 };
                 open();
@@ -218,7 +257,7 @@ internal sealed partial class ChatWindow
                     Click(d.stage,"保存设置");d.UpdateLayout();Click(d.overlay,"确认启用");
                 };
                 open();
-                Assert(s.Provider=="Local" && s.Online && !s.ShareMemories,"explicit opt-in");
+                Assert(s.Provider=="Local" && s.Online && !s.ShareMemories && !s.ProactiveEnabled,"explicit opt-in");
                 visitor=delegate(ChatWindow d){
                     Find<CheckBox>(d.stage,"向模型分享记忆").IsChecked=true;
                     Click(d.stage,"保存设置");d.UpdateLayout();
@@ -228,11 +267,39 @@ internal sealed partial class ChatWindow
                 open();
                 Assert(!s.ShareMemories && s.Online,"cancel leaves service unchanged");
                 visitor=delegate(ChatWindow d){
+                    Find<CheckBox>(d.stage,"允许 AI 主动关心").IsChecked=true;
+                    d.UpdateLayout();
+                    Click(d.stage,"减少每日上限");
+                    Click(d.stage,"保存设置");d.UpdateLayout();
+                    Assert(!s.ProactiveEnabled && d.overlay.Visibility==Visibility.Visible,"separate consent before care");
+                    Click(d.overlay,"取消");Click(d.stage,"取消");
+                };
+                open();
+                Assert(!s.ProactiveEnabled && s.DailyLimit==3,"cancel discards limit and consent");
+                visitor=delegate(ChatWindow d){
+                    Find<CheckBox>(d.stage,"允许 AI 主动关心").IsChecked=true;
+                    d.UpdateLayout();
+                    Click(d.stage,"减少每日上限");
+                    Click(d.stage,"保存设置");d.UpdateLayout();Click(d.overlay,"确认启用");
+                };
+                open();
+                Assert(s.ProactiveEnabled && !s.ShareMemories && s.DailyLimit==2 && s.UsedToday==0,"independent proactive setting");
+                visitor=delegate(ChatWindow d){
+                    Click(d.stage,"增加每日上限");Click(d.stage,"保存设置");d.UpdateLayout();
+                    Assert(d.overlay.Visibility==Visibility.Visible && s.DailyLimit==2,"confirm cost increase");
+                    Click(d.overlay,"取消");
+                    Click(d.stage,"减少每日上限");Click(d.stage,"减少每日上限");Click(d.stage,"减少每日上限");
+                    Assert(!Find<Button>(d.stage,"减少每日上限").IsEnabled,"limit floor");
+                    Click(d.stage,"保存设置");
+                };
+                open();
+                Assert(s.DailyLimit==0 && s.ProactiveEnabled && s.Online,"zero proactive allowance, chat stays enabled");
+                visitor=delegate(ChatWindow d){
                     Find<CheckBox>(d.stage,"使用 AI 模型").IsChecked=false;
                     Click(d.stage,"保存设置");
                 };
                 open();
-                Assert(!s.Online,"restore offline");
+                Assert(!s.Online && !s.ProactiveEnabled,"restore offline");
                 visitor=delegate(ChatWindow d){
                     Find<CheckBox>(d.stage,"使用 AI 模型").IsChecked=true;
                     Click(d.stage,"自定义");d.UpdateLayout();
@@ -240,8 +307,10 @@ internal sealed partial class ChatWindow
                     Find<TextBox>(d.stage,"模型名称").Text="demo";
                     d.password.Password="test-placeholder";
                     Find<CheckBox>(d.stage,"向模型分享记忆").IsChecked=true;
+                    Find<CheckBox>(d.stage,"允许 AI 主动关心").IsChecked=true;
                     Find<TextBox>(d.stage,"服务地址").Text="http://bad2.example";
-                    Assert(d.password.Password.Length==0 && Find<CheckBox>(d.stage,"向模型分享记忆").IsChecked==false,"change address clears credentials and consent");
+                    Assert(d.password.Password.Length==0 && Find<CheckBox>(d.stage,"向模型分享记忆").IsChecked==false &&
+                        Find<CheckBox>(d.stage,"允许 AI 主动关心").IsChecked==false,"change address clears credentials and consent");
                     Click(d.stage,"保存设置");d.UpdateLayout();Click(d.overlay,"确认启用");d.UpdateLayout();
                     Assert(!d.closing && !s.Online && !s.ShareMemories && d.overlay.Visibility==Visibility.Visible,"bad endpoint refused");
                     Click(d.overlay,"取消");Click(d.surface,"返回设置");

@@ -15,12 +15,13 @@ internal sealed partial class ChatWindow
     private bool managing;
     private StackPanel thread;
     private ScrollViewer threadScroll;
-    private Button sendButton, manageButton;
+    private Button sendButton, manageButton, lookButton;
     private TextBlock count;
     private Button phraseToggle;
     private Border phrases;
     private bool emptyThread;
     private bool? phraseChoice;
+    private List<ChatLine> pendingThread;
 
     private static string ClockName(DateTime date)
     {
@@ -33,7 +34,7 @@ internal sealed partial class ChatWindow
     {
         var center = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         center.Children.Add(Spaced(Portrait(86), 0, 10, 0, 16));
-        var words = Label("……你好。我是凌波丽。\n我应该……怎么称呼你？", 17, "ink", true);
+        var words = Label("你好。我是" + CompanionName.Display + "。\n该怎么称呼你？", 17, "ink", true);
         words.TextAlignment = TextAlignment.Center;
         words.LineHeight = 29;
         center.Children.Add(words);
@@ -41,7 +42,7 @@ internal sealed partial class ChatWindow
         Action<bool> finish = skip => {
             if (!skip && string.IsNullOrWhiteSpace(nick.Text))
             {
-                ShowNotice("可以写一个昵称，也可以先跳过。");
+                ShowNotice("可以填个昵称，或者选「以后再说吧」");
                 nick.Focus();
                 return;
             }
@@ -49,7 +50,7 @@ internal sealed partial class ChatWindow
             {
                 store.SetProfile(skip ? "" : nick.Text.Trim(), store.Preferences);
                 Navigate("chat");
-                if (onReply != null) onReply(skip ? "……我会在这里。" : "……" + store.Nickname + "。我记住了。");
+                if (onReply != null) onReply(skip ? "嗯，不着急" : "……" + store.Nickname + "，我记住了");
             }
             catch (InvalidOperationException ex) { ShowNotice(ex.Message, true); }
         };
@@ -60,11 +61,11 @@ internal sealed partial class ChatWindow
         var ok = TextButton("就这样叫我", delegate { finish(false); }, "main");
         ok.MinHeight = 38;
         center.Children.Add(ok);
-        center.Children.Add(Spaced(TextButton("先跳过", delegate { finish(true); }), 0, 4, 0, 12));
+        center.Children.Add(Spaced(TextButton("以后再说吧", delegate { finish(true); }), 0, 4, 0, 12));
         var note = Label("以后可以在「记忆」里修改称呼。", 12, "muted");
         note.TextAlignment = TextAlignment.Center;
         center.Children.Add(note);
-        var tip = Label((PassThrough ? "按住 Alt 再操作。 " : "")+"轻点回应，双击聊天，右键打开菜单。", 12, "muted");
+        var tip = Label((PassThrough ? "按住 Alt 再操作。 " : "")+"轻点她会回应，双击只打开快捷聊天，连点从第三下起换台词。", 12, "muted");
         tip.TextAlignment = TextAlignment.Center;
         center.Children.Add(Spaced(tip, 0, 5, 0, 0));
         center.Margin = new Thickness(24, 12, 24, 20);
@@ -90,7 +91,7 @@ internal sealed partial class ChatWindow
         var panel = new DockPanel { Margin = new Thickness(14, 5, 14, 12) };
         var footer = new StackPanel();
         phrases = ShortPhrases();
-        composer = new TextBox { Text = draft, MaxLength = 2000, MinHeight = 35, MaxHeight = 104 };
+        composer = new TextBox { Text = draft, MaxLength = 2000 };
         var textArea = Input(composer, "聊天输入框", "和我说说吧……", true);
         composer.TextChanged += delegate { draft = composer.Text; ComposerState(); };
         composer.PreviewKeyDown += delegate(object sender, KeyEventArgs e) {
@@ -119,6 +120,7 @@ internal sealed partial class ChatWindow
         count = Label("", 11.5, "muted");
         count.TextWrapping = TextWrapping.NoWrap;
         count.TextTrimming = TextTrimming.CharacterEllipsis;
+        count.SizeChanged += delegate { UpdateComposerHint(); };
         var controls = Row();
         var phraseIcon = Row();
         phraseIcon.Children.Add(Spaced(Symbol("chat", 14, "accentInk"), 0, 0, 4, 0));
@@ -127,6 +129,10 @@ internal sealed partial class ChatWindow
         phraseToggle.ToolTip = "选一句填入输入框，确认后再发送";
         phraseToggle.Padding = new Thickness(5, 3, 5, 3);
         controls.Children.Add(Spaced(phraseToggle, 0, 0, 4, 0));
+        lookButton = TextButton("帮我看看", ChooseWindow);
+        lookButton.ToolTip = "选择一个窗口，预览并确认后只分享这一张画面";
+        lookButton.Padding = new Thickness(5, 3, 5, 3);
+        controls.Children.Add(Spaced(lookButton, 0, 0, 4, 0));
         if (managing)
         {
             controls.Children.Add(Spaced(TextButton("清空", delegate {
@@ -136,7 +142,8 @@ internal sealed partial class ChatWindow
             }, "danger"),0,0,6,0));
         }
         controls.Children.Add(manageButton);
-        footer.Children.Add(Spaced(Sides(count, controls), 2, 3, 0, 0));
+        chatTools = Spaced(Sides(count, controls), 2, 3, 0, 0);
+        footer.Children.Add(chatTools);
         DockPanel.SetDock(footer, Dock.Bottom);
         panel.Children.Add(footer);
         thread = new StackPanel { Margin = new Thickness(1, 7, 5, 0) };
@@ -147,7 +154,7 @@ internal sealed partial class ChatWindow
         };
         panel.Children.Add(threadScroll);
         stage.Children.Add(panel);
-        RefreshThread(false);
+        LayoutConversation();
         if (!managing) LaterFocus(composer);
     }
 
@@ -162,7 +169,7 @@ internal sealed partial class ChatWindow
         int hour = DateTime.Now.Hour;
         string hello = hour < 5 ? "还没睡吗" : hour < 11 ? "早安" : hour < 18 ? "下午好" : "晚上好";
         foreach (string phrase in new[] { hello, "陪我工作", "牵牵手", "给我画只猫",
-                                          "换个地方走走", "坐下来吧", "有点累了", "今天很开心" })
+                                          "歪歪头", "坐下来吧", "有点累了", "今天很开心" })
         {
             string text = phrase;
             var chip = TextButton(text, delegate { FillPhrase(text); }, "soft");
@@ -214,24 +221,36 @@ internal sealed partial class ChatWindow
         if (composer == null || sendButton == null) return;
         sendButton.IsEnabled = !busy && !string.IsNullOrWhiteSpace(draft);
         manageButton.IsEnabled = !busy;
-        bool available = draft.Length == 0 && !managing && !busy;
+        lookButton.Visibility = managing ? Visibility.Collapsed : Visibility.Visible;
+        lookButton.IsEnabled = !busy;
+        QuickStatus();
+        bool available = !quick && draft.Length == 0 && !managing && !busy;
         // The automatic card should fit below the greeting. A short viewport only
         // shows the footer trigger and lets the user open the list on demand.
         bool room = threadScroll.ActualHeight >= (threadScroll.ActualWidth >= 370 ? 240 : 272);
         bool opened = available && (phraseChoice ?? (emptyThread && room));
         phrases.Visibility = opened ? Visibility.Visible : Visibility.Collapsed;
         phraseToggle.Visibility = available && !opened ? Visibility.Visible : Visibility.Collapsed;
-        count.Text = busy ? "她正在想……" : managing ? "选择消息进行管理" :
-            draft.Length >= 1750 ? draft.Length + " / 2000" : "Enter 发送 · Shift+Enter 换行";
+        UpdateComposerHint();
         ScheduleCollapse();
+    }
+
+    private void UpdateComposerHint()
+    {
+        const string hint = "Enter 发送 · Shift+Enter 换行";
+        bool compact = count.ActualWidth < 164 && !busy && !managing && draft.Length < 1750;
+        count.Text = busy ? "她正在想……" : managing ? "选择消息进行管理" :
+            draft.Length >= 1750 ? draft.Length + " / 2000" : compact ? "Enter 发送" : hint;
+        count.ToolTip = compact ? hint : null;
     }
 
     private void RefreshThread(bool earlier)
     {
-        if (closing || page != "chat") return;
+        // A compact turn needs only the editor and the pet's speech bubble.
+        if (closing || page != "chat" || quick) return;
         var scroll = threadScroll;
         double oldHeight = scroll.ExtentHeight, oldPos = scroll.VerticalOffset;
-        var items = store.History;
+        var items = pendingThread ?? store.History;
         emptyThread = items.Count == 0;
         thread.Children.Clear();
         var start = Math.Max(0, items.Count - shown);
@@ -244,8 +263,8 @@ internal sealed partial class ChatWindow
         if (items.Count == 0 && !busy)
         {
             TimeMarker(DateTime.Now);
-            string greeting = string.IsNullOrWhiteSpace(store.Nickname) ? "……我在这里。" :
-                store.Nickname + "，今天过得怎么样？";
+            string name = store.FamiliarName;
+            string greeting = name.Length == 0 ? "嗯，我在" : name + "，今天过得怎么样？";
             AddMessage(greeting, false, -1);
         }
         DateTime previous = DateTime.MinValue;
@@ -365,10 +384,20 @@ internal sealed partial class ChatWindow
         draft = "";
         ComposerState();
         ClearNotice();
-        if (store.History.Count == 0) thread.Children.Clear();
-        AddMessage(text, true, -1);
-        AddMessage("……", false, -1);
-        threadScroll.ScrollToEnd();
+        // Freeze the view before dispatch. If the user expands just as the
+        // store commits on a worker thread, this pair still appears only once.
+        pendingThread = store.History;
+        var question = new ChatLine { Time = DateTime.Now, IsUser = true, Text = text };
+        var waiting = new ChatLine { Time = question.Time, Text = "……" };
+        pendingThread.Add(question);
+        pendingThread.Add(waiting);
+        if (!quick)
+        {
+            if (emptyThread) thread.Children.Clear();
+            AddMessage(question.Text, true, -1);
+            AddMessage(waiting.Text, false, -1);
+            threadScroll.ScrollToEnd();
+        }
         string reply = null;
         try
         {
@@ -382,6 +411,7 @@ internal sealed partial class ChatWindow
         }
         finally
         {
+            pendingThread = null;
             busy = false;
             if (!closing)
             {

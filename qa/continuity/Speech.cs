@@ -13,8 +13,7 @@ internal static partial class Probe {
     static void State(string pose,int size){
         Call(life,"ResetBond");Call(life,"Act","auto");Call(life,"Act",pose);
         Call(life,"ClearBubble");Set(actor,"Pose",Read<string>(life,"Pose"));
-        Set(actor,"Age",1.0);Set(actor,"Time",0.0);Set(actor,"Transition",-1);Set(actor,"Turn",-1.0);
-        Set(actor,"Rest",null);Set(actor,"StepsTaken",0.0);
+        Set(actor,"Age",1.0);Set(actor,"Time",0.0);Set(actor,"Transition",-1);
         Set(pet,"seen",Read<int>(life,"Generation"));Set(pet,"blinkAt",2.4);
         Call(pet,"Apply",size);Paint(0);Paint(0);
     }
@@ -29,7 +28,6 @@ internal static partial class Probe {
         for(int i=0;i<count;i++){
             double t=i*5.36/(count-1);
             Set(actor,"Age",pose=="pillow"?5.7+t:t+6.65);
-            Set(actor,"StepsTaken",t*23);
             Paint(t);samples++;
             Check(bubble.IsVisible||bubble.Visibility==Visibility.Visible,"no bubble");
             Check(message.Text==words,"wrong text");
@@ -53,7 +51,7 @@ internal static partial class Probe {
                 for(int k=0;k<n;k++)if(first[k]!=pixels[k]){diff=true;break;}
                 if(diff)changed++;
                 pixelChecks++;
-                if(size==100 && dpi==1 && (pose=="read"||pose=="walk") && i%12==0)
+                if(size==100 && dpi==1 && (pose=="read"||pose=="hand") && i%12==0)
                     Save(image,"text-"+pose+"-"+i.ToString("000")+".png");
             }
         }
@@ -84,12 +82,12 @@ internal static partial class Probe {
         Init();int scenes=0;
         using(log=new StreamWriter("speech.csv",false,new UTF8Encoding(true))){
             log.WriteLine("outfit,pose,size,render_scale,samples,vertical_drift,changes,min_gap,changed_composites");
-            for(int id=0;id<6;id++){
+            foreach(int id in Appearances()){
                 Call(pet,"Outfit",id);
                 foreach(int size in new[]{40,100,125,140,250})
                 foreach(double dpi in id==0?new[]{1.0,1.25,1.5,2.0}:new[]{1.0})
-                foreach(string pose in new[]{"desk","stand","read","walk","nap","pillow","stretch","knees"}){
-                    string words=size==40||size==125?"雨停了，猫还在檐下。我想把这本书的下一页念给你听。":"安心一点了吗？我还在。";
+                foreach(string pose in new[]{"desk","stand","read","hand","nap","pillow","stretch","knees"}){
+                    string words=size==40||size==125?"雨停了，猫还在檐下，我想把这本书的下一页念给你听":"安心一点了吗？我还在";
                     Sample(id,pose,size,dpi,words);scenes++;
                 }
             }

@@ -21,6 +21,8 @@ internal static partial class Probe {
         if(walking)steps++;
         if(rising)rises++;
         Call(pet,"Do","settle");
+        string response=Read<string>(life,"Bubble");
+        Check(!String.IsNullOrWhiteSpace(response),"no acknowledgement of stop");
         bool closed=false,turned=false,seated=false;
         double top=0,travel=0;
         int nudges=0;
@@ -37,7 +39,7 @@ internal static partial class Probe {
                 if(current=="turn"||current=="out")turned=true;
                 if(current=="seat")seated=true;
                 if(phases.Count<1||phases[phases.Count-1]!=current)phases.Add(current);
-                Check(message.Text=="……那就坐在这里吧。" &&bubble.Visibility==Visibility.Visible,"missing reply");
+                Check(message.Text==response &&bubble.Visibility==Visibility.Visible,"missing reply");
                 double y=TextTop();
                 if(n>0&&Math.Abs(y-top)>.0001)nudges++;
                 top=y;
@@ -70,12 +72,13 @@ internal static partial class Probe {
     static void Run(){
         using(report=new StreamWriter("stop.csv",false,new UTF8Encoding(true))){
             report.WriteLine("look,left,frame,interrupted,relocations,distance,actions");
-            foreach(int look in new[]{0,1,2,3,4,5})
+            foreach(int look in Appearances())
             foreach(bool left in new[]{false,true})
             foreach(int frame in new[]{-1,-6,-11,9,23,29,41,47,52,69,85,102,146,192,253,366,400})
                 Manual(look,left,frame);
         }
-        if(!baseline)Check(steps>=72&&closure>=60&&rises==36,"insufficient coverage");
+        int looks=Appearances().Length;
+        if(!baseline)Check(steps>=12*looks&&closure>=10*looks&&rises==6*looks,"insufficient coverage");
         Console.WriteLine("Manual stops {0}, ticks {1}, during rise {2}, midstep {3}, closed steps {4}, turns {5}, seated transitions {6}, text moved {7} ({8} once), subsequent horizontal movement {9:F3} DIP",
             tests,checks,rises,steps,closure,turns,settled,shifted,one,maxSlide);
     }

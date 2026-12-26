@@ -1,51 +1,105 @@
-﻿凌波丽桌宠 2.0.1　编译与自测
+﻿绫波丽桌宠　2.1.11 编译与自测
 
-生成正式版
+生成程序
   使用 64 位 Windows 10 或 11 与 .NET Framework 4.8。完整解压源码，在源码目录打开 PowerShell。
-  运行 .\build.ps1，程序写入 dist-v2.0.1\凌波丽桌宠.exe。默认输出目录与 2.0 分开。
+  运行 .\build.ps1，程序写入 dist-v2.1.11\绫波丽桌宠.exe。默认输出目录与旧版分开。
   可以用 .\build.ps1 -Destination local-build 指定项目内的其他输出目录。
   编译器使用系统的 Framework64\v4.0.30319\csc.exe，资源已经放进 EXE。正常编译无需联网或 Node.js。
+  自动陪看使用 Windows 10 1809 及以上系统自带的 Windows.Media 和 Windows.Foundation 元数据，无需另装 SDK。普通构建在旧系统或元数据缺失时仅支持手动陪看。
+  标签打包会启用 -RequireAutoWatch，优先使用已安装的 Windows SDK（10.0.17763.0 或更新版本），也可使用上述系统元数据。两者均缺失时停止打包。
   先从托盘退出正在使用的旧版，等两秒，再打开新版。正式版共用 %APPDATA%\ReiCompanion 和单实例标识。
-  .\build.ps1 -Playtest -Destination dist-trial 会编译另外的试玩程序，沿用 2.0 试玩目录。这一方式不适合测试正式版升级。
+  .\build.ps1 -Playtest -Destination dist-trial 会生成 dist-trial\绫波丽桌宠-2.1.11-测试.exe。
+  测试程序与旧版 2.1.1 试玩程序共用 %APPDATA%\ReiCompanionPlaytest211。测试正式版升级时使用默认构建。
 
 资源
-  编译前会校对 art\stroll.sha256 中的 30 张原始图集和 art\continuity.sha256 中的 38 张校准图集。
+  保留 art\voice.sha256 和 art\voice 中对应的 33 个 WAV。构建时逐一核对 SHA-256，忽略程序旁的个人「语音」目录。
+  tools\PackVoices.cs 将相同录音合并，保留原始 WAV 头，对 16 位 PCM 的二阶差分做可逆变换后用 DEFLATE 压缩。
+  编译时用 src\VoiceData.cs 还原并逐个文件比对。内置语音通过 Windows waveOut 直接从内存播放，不解压到磁盘。
+  编译校验当前使用的原地动作图集。保留旧清单和侧身素材，以便复查历史版本。程序不嵌入 stride 和 gait 图集。
+  默认编译会用 tools\PackSheets.cs 预先切出实际使用的画面，逐像素校验后嵌入主程序。原始 PNG 和校验清单保持不变。
+  四个通道分别预测并无损编码，运行时按需在内存中读取图集，无需外置素材或解压目录。对照原图时可用 .\build.ps1 -OriginalPng -Destination local-build\original。
   art\continuity 中包含六套侧身分层、转身、侧看、坐凳和抱膝起坐图，另有两张大衣站姿。原始参考图集另存，方便复核。
-  只需编译时请保留上述文件。重新校准可在源码副本运行 .\qa\continuity\Bake.ps1，它会重写校准图及其校验清单。
+  art\chibi 下的八张 q23 图集只供「Q 版校服」使用，按 build.ps1 中的文件名直接嵌入。坐姿、眼睛、书页和转头裁切与这些图集的坐标对应。
+  两套联动服装分别使用 art\radio-fila.sha256 和 art\mcd-eva.sha256 校验所用图集。
+  只需编译时请保留上述文件。可在源码副本运行 .\qa\continuity\Bake.ps1 重新生成 art\continuity 和对应清单。联动装图集单独维护。
   修改图集后请检查领口、脸、肩线、袖长、裙摆与袜高，检查转向和起坐，再执行下方的验证。
 
 隔离自测
   在源码目录执行以下四行命令。测试程序使用虚构资料和新建的工作目录。不要把个人数据目录设为工作目录。
 
   $out = New-Item -ItemType Directory -Path ("qa-" + [Guid]::NewGuid().ToString("N"))
-  $exe = (Resolve-Path -LiteralPath ".\dist-v2.0.1\凌波丽桌宠.exe").Path
+  $exe = (Resolve-Path -LiteralPath ".\dist-v2.1.11\绫波丽桌宠.exe").Path
   $p = Start-Process -FilePath $exe -WorkingDirectory $out.FullName -ArgumentList "--test" -Wait -PassThru -WindowStyle Hidden
   $p.ExitCode
 
   成功时返回 0，自测目录里有 test-ok.txt、动作与表情检查图、换装与互动预览。失败时查看 test-failed.txt。
   .\check.ps1 -Path .\art\tilt0.png -Threshold 73 可以查看四格图集的透明边界。
+  对照单文件体积与画质时，先生成上面的原图版，再执行下方命令。断网环境的准备和结果解读见 qa\continuity\README.md。
+  .\qa\continuity\CompareSize.ps1 -PreviousExe .\local-build\original\绫波丽桌宠.exe -InputExe $exe
 
 单项验证
   在上面设置了 $exe 的窗口中运行。各脚本在自己的测试目录中写入结果。
-  .\qa\stroll-faces\CheckStride.ps1 -InputExe $exe
+  .\qa\continuity\Run.ps1 -Label verify -Test Icons -InputExe $exe
+  .\qa\continuity\Run.ps1 -Label verify -Test Reactions -InputExe $exe
+  .\qa\continuity\Run.ps1 -Label verify -Test TapFlow -InputExe $exe
+  .\qa\continuity\Run.ps1 -Label verify -Test OutfitSwitch -InputExe $exe
+  .\qa\continuity\RadioFila.ps1 -InputExe $exe
   .\qa\continuity\Run.ps1 -Label verify -Test Speech -InputExe $exe
   .\qa\continuity\Run.ps1 -Label verify -Test Range -InputExe $exe
   .\qa\continuity\Run.ps1 -Label verify -Test Practice -InputExe $exe
+  .\qa\continuity\Run.ps1 -Label verify -Test Edges -InputExe $exe
+  .\qa\continuity\Run.ps1 -Label verify -Test Menus -InputExe $exe
+  .\qa\continuity\Run.ps1 -Label verify -Test Display -InputExe $exe
+  .\qa\continuity\Run.ps1 -Label verify -Test Facing -InputExe $exe
+  .\qa\continuity\Run.ps1 -Label verify -Test Wardrobe -InputExe $exe
+  .\qa\continuity\Run.ps1 -Label verify -Test Floor -InputExe $exe
+  .\qa\continuity\Run.ps1 -Label verify -Test Chibi -InputExe $exe
   .\qa\continuity\Run.ps1 -Label verify -Test Experience -InputExe $exe
+  .\qa\continuity\Run.ps1 -Label verify -Test Desktop -InputExe $exe
+  .\qa\continuity\Run.ps1 -Label verify -Test Video -InputExe $exe
+  .\qa\continuity\Run.ps1 -Label verify -Test Reminders -InputExe $exe
+  .\qa\continuity\Run.ps1 -Label verify -Test Memory -InputExe $exe
+  .\qa\continuity\Run.ps1 -Label verify -Test AppCategory -InputExe $exe
+  .\qa\continuity\Run.ps1 -Label verify -Test QuickChat -InputExe $exe
+  .\qa\continuity\Run.ps1 -Label verify -Test VoiceClips -InputExe $exe
+  .\qa\continuity\Run.ps1 -Label verify -Test Identity -InputExe $exe
   .\qa\desk-stability\Run.ps1 -InputExe $exe
   .\qa\desk-loop\check-stroke.ps1
   .\qa\quiet-chat\check-touch.ps1
+  .\qa\quiet-chat\check-voice.ps1
+  .\qa\chat-ui\CheckWindowShare.ps1 -InputExe $exe
+  .\qa\chat-ui\CheckChat.ps1 -Window
   .\qa\quiet-pixels\Check.ps1 -InputExe $exe
   .\qa\quiet-pixels\Check.ps1 -InputExe $exe -Overlay -Label sleep
 
-回放与报告
-  直接查看分享包里的两个 HTML 文件只需 Edge 或 Chrome，无需联网。
-  重新录制需要另备 2.0 正式版 EXE、Node.js、sharp、playwright 与本机 Microsoft Edge。
-  运行 .\qa\continuity\BuildReview.ps1 -PreviousExe $old -InputExe $exe -Check
-  运行前把 $old 设为单独保存的 2.0 正式版路径。如何复现跨版测试和核对散步回放见 qa\continuity\README.md。
-  回放使用录制时的实际程序摘要。重新编译即使源码相同，EXE 的摘要也可能改变。请用新文件重新录制。
+  Video 是可选的实机媒体会话测试。请先退出其他正在播放视频的程序。测试只发布临时播放状态，不打开媒体文件，详见 qa\continuity\README.md。
 
-资料边界
-  打包时请单独选择程序、说明、预览图和对照文件。不要分发设置、密钥、聊天档案、测试目录或个人参考图。
+  单次窗口分享回放需要 Windows 桌面会话。它加载指定 EXE，在新建的 mock 目录中使用虚构档案、两个屏幕外测试窗口和两个本机回环模拟服务。
+  只选择本轮随机命名的测试窗口。比较预览与实际请求的图片像素，核对取消、窗口失效、模型能力、服务切换、重定向和断线时的请求数。
+
+旧档接续
+  将 $old 设为单独保存的 2.0、2.0.1、2.1.1 至 2.1.10 正式版 EXE 路径，执行下方命令。使用虚构的聊天和设置，保存并重开后核对资料。
+  .\qa\continuity\Run.ps1 -Label upgrade -Test Migration -InputExe $exe -PreviousExe $old
+  Identity 使用本机回环地址模拟模型请求，不需要密钥。两项测试都不使用个人档案。
+
+日语短句复测
+  VoiceClips 用独立的静音 WAV、模拟时钟和播放记录验证台词对应、同义轮换、三档间隔、前台识别下的启动问候、原速播放、退出时等到语音结束、手势和设置保存。
+  测试读取临时聊天档案中的离线回答，核对回复开头和实际文件名，同时检查无关回答、否定和损坏录音不会导致错配。
+  另检查内置 33 个语音文件与台词的对应关系、外部替换和格式损坏时的回退。设备只播放静音样本。
+  内存播放使用等长静音，核对无重叠、完整结束、打断与释放。没有音频设备时看日志中的跳过提示。
+
+历史回放
+  v2.0.1 的 HTML 仅对应当时的程序。如需复现旧版走动，请使用相应标签的源码、脚本和 EXE。2.1.11 的单击回应、双击快捷聊天与连点复测见 qa\continuity\README.md。
+
+语气复核
+  check-voice.ps1 用虚构资料和仅监听 127.0.0.1 的临时服务，检查换模型、记忆授权、称呼和回退。无需密钥。
+  打开脚本输出的 review.md，逐行对照本机、两种模拟回复和服务失败时的表现。模拟回复为预设样本。
+  留意初识时是否简短有分寸，熟悉后称呼是否自然，听人倾诉时能否不追问，被问意见时能否表达关心与不同看法。
+  避免客服套话和过度热情，无需逐字相同。测试目录与对话样本留在本地。
+
+打包与资料边界
+  在新的输出目录执行 .\qa\continuity\Package.ps1 -BuildTag v2.1.11 -ArchiveFolder .\archives\v2.1.11
+  Windows ZIP 只包含绫波丽桌宠.exe、使用说明.txt 和更新指南.txt。打包时自动将署名与许可全文附在使用说明末尾。
+  预览图与历史变更记录保留在源码中。不要分发设置、密钥、聊天档案、自定义录音、测试目录或个人参考图。
   CREDITS.txt 随程序嵌入，在「设置 → 关于」中显示。2.0.1 的轮廓、颜色、关节和动作调整见校准工具及源码。
-  角色、原作和参考图的权利归相应权利人。
+  角色、原作、配音和参考图的权利归相应权利人。

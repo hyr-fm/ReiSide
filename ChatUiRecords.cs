@@ -16,9 +16,11 @@ internal sealed partial class ChatWindow
         if (sharingTip == null) return;
         bool share = store.Online && store.ShareMemories;
         if (profileTip) sharingTip.Text = share ?
-            "已开启记忆分享。聊天时，昵称和喜好也会发给你在设置里选择的服务。" : "昵称和喜好保存在本机。";
+            "已开启记忆分享。问到称呼时会发送昵称，喜好只发送与话题相关的部分。" : "昵称和喜好保存在本机。";
         else sharingTip.Text = share ?
-            "已开启记忆分享。聊天时，最近 8 条记忆也会发给你在设置里选择的服务。" : "记忆保存在本机。请勿记录密码或密钥。";
+            "已开启记忆分享。聊天时最多发送两条相关记忆或喜好。" +
+            (store.ProactiveEnabled && store.DailyLimit > 0 ? "主动关心时只附到期安排的名称。" : "") :
+            "记忆保存在本机。请勿记录密码或密钥。";
     }
 
     private TextBlock SharingTip(bool profile)
@@ -31,6 +33,9 @@ internal sealed partial class ChatWindow
 
     private void CloseSheet()
     {
+        var share = windowShare;
+        windowShare = null;
+        if (share != null) share.Dispose();
         abortEdit = null;
         sharingTip = null;
         overlay.Children.Clear();
@@ -39,8 +44,7 @@ internal sealed partial class ChatWindow
         ScheduleCollapse();
     }
 
-    private void Sheet(string title, UIElement form, string primary, Action commit,
-                       bool destructive, TextBox focus)
+    private void OpenSheet()
     {
         collapse.Stop();
         overlay.Children.Clear();
@@ -48,6 +52,12 @@ internal sealed partial class ChatWindow
         surface.IsEnabled = false;
         abortEdit = CloseSheet;
         overlay.Children.Add(PanelBox(null, "veil", 16, new Thickness(0)));
+    }
+
+    private void Sheet(string title, UIElement form, string primary, Action commit,
+                       bool destructive, TextBox focus)
+    {
+        OpenSheet();
         var dialog = new DockPanel();
         var titleBlock = Label(title, 17, "ink", true);
         DockPanel.SetDock(titleBlock, Dock.Top);
@@ -135,7 +145,8 @@ internal sealed partial class ChatWindow
             var label = Label(names[n], 12, "muted");
             label.TextAlignment = TextAlignment.Center;
             var button = ButtonOf(names[n], label, delegate { mark(n); change(n); });
-            button.Padding = new Thickness(2, 4, 2, 4);
+            double pad = names[i] == "重要的事" ? 0 : 2;
+            button.Padding = new Thickness(pad, 4, pad, 4);
             strip.Children.Add(button);
         }
         mark(selected);
@@ -261,7 +272,9 @@ internal sealed partial class ChatWindow
         for (int i = 0; i < Math.Min(memoryCount, notes.Count); i++)
         {
             var m = notes[i];
-            column.Children.Add(Record(m.Category + "  ·  " + m.Time.ToString("yyyy.MM.dd"), m.Text,
+            string label = m.Category == "安排" ? (m.Mentioned ? "安排  ·  已提过" : "安排") :
+                m.Category + "  ·  " + m.Time.ToString("yyyy.MM.dd");
+            column.Children.Add(Record(label, m.Text,
                 delegate { EditMemory(m, m.Text); },
                 delegate { Confirm("删除这条记忆？", "她将不再使用这条记忆。原聊天记录会保留。",
                     "删除记忆", delegate { store.DeleteMemory(m.Id); Navigate("memory"); }); }));
@@ -291,12 +304,22 @@ internal sealed partial class ChatWindow
     private void EditMemory(MemoryEntry note, string seed)
     {
         var form = new StackPanel();
-        string[] categories = { "喜好", "心情", "重要的事", "其他" };
-        int chosen = note == null ? 3 : Array.IndexOf(categories, note.Category);
-        if (chosen < 0) chosen = 3;
-        form.Children.Add(Segments(categories, chosen, delegate(int index) { chosen = index; }));
+        string[] categories = { "喜好", "心情", "安排", "重要的事", "其他" };
+        int chosen = Array.IndexOf(categories, note == null ? "其他" : note.Category);
+        if (chosen < 0) chosen = categories.Length - 1;
         var text = new TextBox { MaxLength = 400, Text = seed };
-        form.Children.Add(Spaced(FormField("内容", text, "想让她记住什么？", true, 105), 0, 14, 0, 0));
+        var hint = Label("写上日期，如「明天下午三点面试」。", 12, "muted");
+        Action<int> select = delegate(int index) {
+            chosen = index;
+            bool plan = categories[index] == "安排";
+            text.Height = plan ? 78 : 105;
+            hint.Visibility = plan ? Visibility.Visible : Visibility.Collapsed;
+        };
+        select(chosen);
+        form.Children.Add(Segments(categories, chosen, select));
+        form.Children.Add(Spaced(FormField("内容", text, "想让她记住什么？", true), 0, 14, 0, 0));
+        hint.Margin = new Thickness(0, 7, 0, 0);
+        form.Children.Add(hint);
         if (seed.Length > 400) form.Children.Add(Spaced(Label("这条消息超过 400 字，请先精简。", 12, "ruby"), 0, 9, 0, 0));
         form.Children.Add(SharingTip(false));
         Sheet(note == null ? "新增记忆" : "编辑记忆", form, "保存", delegate {

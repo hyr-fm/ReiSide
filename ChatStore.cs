@@ -16,6 +16,7 @@ internal sealed class MemoryEntry
 {
     public string Id, Category, Text;
     public DateTime Time;
+    public bool Mentioned;
 }
 internal sealed class DiaryEntry
 {
@@ -28,7 +29,8 @@ internal sealed partial class ChatStore
     sealed class Day
     {
         public DateTime Date;
-        public int Pat, Touch, Eat, Drink, Walk, Talk, Nap, Read, Drawing;
+        public int Pat, Touch, Eat, Drink, Talk, Nap, Read, Drawing;
+        public int Walk = 0; // Read the historical counter from older diaries.
         public string Edited;
     }
     sealed class State
@@ -36,6 +38,9 @@ internal sealed partial class ChatStore
         public int Schema;
         public DateTime Met;
         public bool Introduced, Online, Share;
+        public bool Proactive;
+        public int DailyLimit = 3, ProactiveUsed;
+        public string ProactiveDay = "";
         public string Nick = "", Preferences = "", Provider = "DeepSeek";
         public string Endpoint = DefaultEndpoint("DeepSeek"), Model = DefaultModel("DeepSeek"), Key = "";
         public string RemovedDate = "";
@@ -52,8 +57,12 @@ internal sealed partial class ChatStore
     string status = "离线陪伴";
     double affection;
     public event Action ResetOccurred;
-    public ChatStore(string folder)
+    readonly Func<DateTime> clock;
+    DateTime Now { get { return clock(); } }
+    public ChatStore(string folder) : this(folder, () => DateTime.Now) { }
+    public ChatStore(string folder, Func<DateTime> clock)
     {
+        this.clock = clock;
         this.folder = Path.GetFullPath(folder);
         file = Path.Combine(this.folder, "chat.json");
         mirror = Path.Combine(this.folder, "chat.bak");
@@ -75,9 +84,10 @@ internal sealed partial class ChatStore
             dirty = true;
             status = "在线配置需要重新确认，已切回离线。";
         } else if (state.Online) status = state.Provider + " · 已启用";
+        if (!state.Online) state.Proactive = state.Share = false;
     }
 
-    static State Fresh() { return new State { Schema = 1, Met = DateTime.Today }; }
+    State Fresh() { return new State { Schema = 1, Met = Now.Date }; }
     static JavaScriptSerializer Json()
     {
         return new JavaScriptSerializer { MaxJsonLength = 48 * 1024 * 1024, RecursionLimit = 25 };
@@ -96,6 +106,11 @@ internal sealed partial class ChatStore
                 s.Preferences == null || s.Provider == null || s.Model == null ||
                 s.Endpoint == null || s.Key == null) return null;
             s.Met = LocalDate(s.Met).Date;
+            if (s.DailyLimit < 0 || s.DailyLimit > MaxDailyLimit || s.ProactiveUsed < 0) {
+                s.Proactive = false;
+                s.DailyLimit = 0;
+                s.ProactiveUsed = MaxDailyLimit;
+            }
             foreach (ChatLine l in s.Lines) {
                 if (l == null || l.Text == null) return null;
                 l.Time = LocalDate(l.Time);
@@ -146,7 +161,7 @@ internal sealed partial class ChatStore
     public string Preferences { get { lock (sync) return state.Preferences; } }
     public bool FirstRun { get { lock (sync) return !state.Introduced; } }
     public DateTime MetDate { get { lock (sync) return state.Met; } }
-    public int Days { get { lock (sync) return Math.Max(1, (DateTime.Today - state.Met).Days + 1); } }
+    public int Days { get { lock (sync) return Math.Max(1, (Now.Date - state.Met).Days + 1); } }
     public string LastStatus { get { lock (sync) return status; } }
     public double Affection
     {
@@ -161,7 +176,7 @@ internal sealed partial class ChatStore
     {
         get {
             lock (sync) return state.Notes.OrderByDescending(m => m.Time).Select(m =>
-                new MemoryEntry { Id=m.Id, Text=m.Text, Category=m.Category, Time=m.Time }).ToList();
+                new MemoryEntry { Id=m.Id, Text=m.Text, Category=m.Category, Time=m.Time, Mentioned=m.Mentioned }).ToList();
         }
     }
     public List<DiaryEntry> Diary
@@ -185,7 +200,7 @@ internal sealed partial class ChatStore
         string prefs = Check(preferences, 500, "喜好", true);
         if (name.Any(char.IsControl)) throw new InvalidOperationException("称呼不能换行。");
         lock (sync) {
-            if (state.Nick != name || state.Preferences != prefs) InvalidateSession();
+            if (state.Nick != name || state.Preferences != prefs) InvalidateSession(true);
             state.Nick = name; state.Preferences = prefs; state.Introduced = true;
             Commit(true);
         }
@@ -212,14 +227,26 @@ internal sealed partial class ChatStore
         text = Check(text, 400, "记忆", false);
         lock (sync) {
             MemoryEntry m = state.Notes.Find(x => x.Id == id);
+            if (m == null && !string.IsNullOrEmpty(id)) throw new InvalidOperationException("这条记忆已被删除。");
+            DateTime now = Now;
+            if (string.IsNullOrWhiteSpace(category)) category = m == null ? "其他" : m.Category;
+            if (category == "安排" && (m == null || m.Text != text || m.Category != category)) {
+                var plan = ParsePlan(text, now.Date, true);
+                if (plan == null) throw new InvalidOperationException("请写一项带日期的安排，例如「明天下午三点面试」。");
+                text = plan.Description;
+                if (m != null && PlanDate(m) != plan.Day) m.Mentioned = false;
+            }
             if (m == null) {
-                if (!string.IsNullOrEmpty(id)) throw new InvalidOperationException("这条记忆已被删除。");
-                m = new MemoryEntry { Id=Guid.NewGuid().ToString("N"), Time=DateTime.Now, Category="其他" };
+                m = new MemoryEntry { Id=Guid.NewGuid().ToString("N"), Time=now };
                 state.Notes.Add(m);
             }
+            if (m.Category != category) m.Mentioned = false;
+            m.Category = category;
+            // A revised preference is current. Preserve original dates on
+            // events and moods, where the day itself is part of the fact.
+            if (m.Category == "喜好" && m.Text != text) m.Time = now;
             m.Text = text;
-            if (!string.IsNullOrWhiteSpace(category)) m.Category = category;
-            InvalidateSession();
+            InvalidateSession(true);
             Commit(true);
         }
     }
@@ -227,7 +254,7 @@ internal sealed partial class ChatStore
     {
         lock (sync) {
             if (state.Notes.RemoveAll(x => x.Id == id) == 0) return;
-            InvalidateSession();
+            InvalidateSession(true);
             Commit(true);
         }
     }
@@ -288,14 +315,14 @@ internal sealed partial class ChatStore
         lock (sync) {
             state.Journal.RemoveAll(d => d.Date == date.Date);
             // Do not silently re-create an entry after its owner has deleted it.
-            if (date.Date == DateTime.Today) state.RemovedDate = Stamp(date);
+            if (date.Date == Now.Date) state.RemovedDate = Stamp(date);
             Commit(true);
         }
     }
     public void Record(string action)
     {
         lock (sync) {
-            DateTime today = DateTime.Today;
+            DateTime today = Now.Date;
             if (state.RemovedDate == Stamp(today)) return;
             bool first = !state.Journal.Any(x => x.Date == today);
             Day d = ForDay(today);
@@ -304,7 +331,6 @@ internal sealed partial class ChatStore
                 case "pat": d.Pat++; break;
                 case "touch": d.Touch++; break;
                 case "eat": d.Eat++; break;
-                case "walk": d.Walk++; break;
                 case "drink": d.Drink++; break;
                 case "nap": case "sleep": d.Nap++; break;
                 case "read": case "book": d.Read++; break;

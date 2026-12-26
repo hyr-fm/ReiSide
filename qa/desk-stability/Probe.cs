@@ -13,6 +13,7 @@ internal static class Probe {
     static FrameworkElement actor;
     static RenderTargetBitmap bmp;
     static int outfit,scale,w,h;
+    static Rect deskCrop;
     static double z;
     static StreamWriter csv;
     static StringBuilder log=new StringBuilder();
@@ -51,9 +52,13 @@ internal static class Probe {
     static Series ageSeries=new Series(),blinkSeries=new Series(),controlSeries=new Series();
     static void Match(string kind,Series group,Frame a,Frame b) {
         var t=a.target; t.Union(b.target);
-        // Generous common two-eye envelope over all six wardrobes, including the
-        // slanted eyes, upper eyelids and antialiasing. Excludes crown, nose and chin.
+        // The large eyes in the Q uniform sit lower than the downcast eyes.
         var eye=new Rect(t.Left+t.Width*.208,t.Top+t.Height*.102,t.Width*.286,t.Height*.122);
+        if(outfit==23){
+            // Landmarks in q23Base.png, before the transparent margins are removed.
+            double k=t.Height/deskCrop.Height;
+            eye=new Rect(t.X+(472-deskCrop.X)*k,t.Y+(168-deskCrop.Y)*k,164*k,52*k);
+        }
         eye.Inflate(1.25,1.25);
         int hair=0,body=0,desk=0,chair=0,shoes=0,eyes=0,visible=0,any=0,max=0,total=0;
         int x0=Math.Max(0,(int)t.Left-3),x1=Math.Min(w,(int)Math.Ceiling(t.Right)+3);
@@ -108,8 +113,14 @@ internal static class Probe {
             trackCall=track;
             lidCall=lids.GetMethod("Blink",BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic);
         }
-        for(outfit=0;outfit<6;outfit++) {
+        var appearances=a.GetType("Wardrobe").GetField("AppearanceIds");
+        foreach(int id in appearances==null?new[]{0,1,2,3,4,5}:(int[])appearances.GetValue(null)) {
+            outfit=id;
             object art=Activator.CreateInstance(a.GetType("Wardrobe"),new object[]{outfit});
+            if(id==23){
+                object still=((Array)art.GetType().GetField("Still").GetValue(art)).GetValue(1);
+                deskCrop=(Rect)still.GetType().GetField("Source").GetValue(still);
+            }
             actor=livePet==null?(FrameworkElement)Activator.CreateInstance(a.GetType("Actor")):
                 (FrameworkElement)livePet.GetType().GetField("actor",Access).GetValue(livePet);
             Put("Art",art);Put("Pose","desk");Put("CanTouch",false);

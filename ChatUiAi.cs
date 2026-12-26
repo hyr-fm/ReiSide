@@ -8,15 +8,44 @@ internal sealed partial class ChatWindow
     private static StackPanel AiField(string caption, FrameworkElement field)
     {
         var stack = new StackPanel();
-        stack.Children.Add(Spaced(Label(caption, 13, "ink", true), 0, 0, 0, 5));
+        stack.Children.Add(Spaced(Label(caption, 13, "ink", true), 0, 0, 0, 3));
         stack.Children.Add(field);
-        return Spaced(stack, 0, 10, 0, 0);
+        return Spaced(stack, 0, 7, 0, 0);
     }
 
     private const string ScopeText =
-        "发送当前消息、这次连接中最近 8 条在线对话，以及角色、时段和亲近程度提示。离线聊天与日记不会发送。";
+        "文字聊天发送当前消息、这次连接中最近 8 条在线文字对话，以及角色、时段和亲近程度提示。离线聊天与日记不会发送。";
     private const string MemoryScope =
-        "同时提供昵称、喜好、相识天数和最近 8 条记忆。";
+        "聊天按话题最多附两条记忆。称呼和相识天数仅在问到时提供。";
+
+    private static string CareScope(bool share)
+    {
+        return "安排到期时才调用。" +
+            (share ? "只附这次安排的名称，不附聊天记录。" : "只发通用提示，不附记忆或聊天记录。");
+    }
+
+    private static DockPanel CareLimitRow(int used, int limit, Action<int> changed)
+    {
+        var count = Label("", 13, "ink", true);
+        count.Width = 52;
+        count.TextAlignment = TextAlignment.Center;
+        Action<int> set = null;
+        var minus = ButtonOf("减少每日上限", Label("−", 16, "accentInk"), () => set(limit - 1), "tag");
+        var plus = ButtonOf("增加每日上限", Label("＋", 16, "accentInk"), () => set(limit + 1), "tag");
+        set = delegate(int n) {
+            limit = Math.Max(0, Math.Min(ChatStore.MaxDailyLimit, n));
+            minus.IsEnabled = limit > 0;
+            plus.IsEnabled = limit < ChatStore.MaxDailyLimit;
+            count.Text = limit + " 次";
+            changed(limit);
+        };
+        set(limit);
+        var controls = Row();
+        controls.Children.Add(minus);
+        controls.Children.Add(count);
+        controls.Children.Add(plus);
+        return Sides(Label("今日已用 " + used + " 次 · 每日上限", 12.5), controls);
+    }
 
     private static string Recipient(string service, string address)
     {
@@ -42,6 +71,7 @@ internal sealed partial class ChatWindow
         var key = new PasswordBox { MaxLength = 4096, PasswordChar = '●' };
         password = key;
         var status = Label("", 12, "muted");
+        const string testTip = "测试仅发固定短句。服务可能收费。";
         var route = Label("", 12, "muted");
         var keyTip = Label("", 12, "muted");
         var clearKey = TextButton("移除密钥", delegate { }, "danger");
@@ -58,7 +88,7 @@ internal sealed partial class ChatWindow
         var shareDetails = Label(MemoryScope, 12, "muted");
         var explanation = Label("", 12.5, "muted");
         explanation.LineHeight = 20;
-        CheckBox connected, sharing;
+        CheckBox connected, sharing, proactive;
         Button test = null, save = null;
         Func<bool> sameService = delegate {
             return service == store.Provider &&
@@ -87,9 +117,25 @@ internal sealed partial class ChatWindow
                 if (secure.Length == 0) return erase || !sameService() ? "" : null;
             return key.Password;
         };
+        int limit = store.DailyLimit;
+        var limitRow = CareLimitRow(store.UsedToday, limit, n => limit = n);
+        var careDetails = Label(CareScope(store.ShareMemories), 12, "muted");
         var privacy = Toggle("向模型分享记忆", store.ShareMemories, delegate(bool value) {
             shareDetails.SetResourceReference(TextBlock.ForegroundProperty, value ? "accentInk" : "muted");
+            careDetails.Text = CareScope(value);
         }, out sharing);
+        var careBlock = new StackPanel();
+        var budget = new StackPanel();
+        budget.Children.Add(Spaced(limitRow, 0, 8, 0, 4));
+        budget.Children.Add(Label("按本机日期计数，失败也计次。设为 0 或达限后由本机回应。", 12, "muted"));
+        budget.Visibility = store.ProactiveEnabled ? Visibility.Visible : Visibility.Collapsed;
+        careBlock.Children.Add(Toggle("允许 AI 主动关心", store.ProactiveEnabled, delegate(bool value) {
+            budget.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+            if (value) budget.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,
+                new Action(() => careBlock.BringIntoView()));
+        }, out proactive));
+        careBlock.Children.Add(Spaced(careDetails, 0, 2, 0, 0));
+        careBlock.Children.Add(budget);
         Action updateRoute = delegate {
             route.Text = service == "Local" ? "仅连接本机。请先启动兼容的模型服务。" :
                 service == "Custom" ? "使用兼容 Chat Completions 的接口。远程地址需 HTTPS。" :
@@ -99,10 +145,11 @@ internal sealed partial class ChatWindow
             bool compact = !value && !store.HasKey;
             modelControls.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
             offline.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
-            if (compact)
+            if (!value)
             {
-                key.Clear();
+                if (compact) key.Clear();
                 sharing.IsChecked = false;
+                proactive.IsChecked = false;
             }
             if (IsLoaded && !resized)
             {
@@ -110,19 +157,30 @@ internal sealed partial class ChatWindow
                 Clamp();
             }
             explanation.Text = value ? ScopeText : "使用本机对话，不会向模型发送消息。开启后可选择服务，连接失败时自动回到离线回复。";
+            status.Text = value ? testTip : "";
             if (test != null)
             {
                 test.IsEnabled = value && !busy;
                 test.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
             }
-            privacy.IsEnabled = value;
-            privacy.Opacity = value ? 1 : .55;
+            privacy.IsEnabled = careBlock.IsEnabled = value;
+            privacy.Opacity = careBlock.Opacity = value ? 1 : .55;
         };
         core.Children.Add(Toggle("使用 AI 模型", store.Online, updateEnabled, out connected));
         core.Children.Add(Spaced(explanation, 0, 3, 0, 2));
-        fields.Children.Add(PanelBox(core, "surface", 12, new Thickness(12, 9, 12, 11), "line"));
+        fields.Children.Add(PanelBox(core, "surface", 12, new Thickness(12, 6, 12, 8), "line"));
         fields.Children.Add(offline);
 
+        var vision = Label("", 12, "muted");
+        Action updateVision = delegate {
+            string id = model.Text.Trim();
+            if (id.Length == 0) id = ChatStore.DefaultModel(service);
+            vision.Text = ChatStore.SupportsWindow(service, id)
+                ? "可用「帮我看看」。每次只在你预览并确认后发送一张窗口画面。"
+                : "当前仅支持文字聊天。看图可选 OpenAI 的 gpt-6-luna 或本机的 qwen2.5vl。";
+        };
+        model.TextChanged += delegate { if (!rebuilding) updateVision(); };
+        updateVision();
         modelControls.Children.Add(Spaced(Segments(labels, selected, delegate(int n) {
             if (services[n] == service) return;
             rebuilding = true;
@@ -132,31 +190,36 @@ internal sealed partial class ChatWindow
             erase = false;
             endpoint.Text = original ? store.Endpoint : ChatStore.DefaultEndpoint(service);
             model.Text = original ? store.Model : ChatStore.DefaultModel(service);
-            sharing.IsChecked = original && store.ShareMemories;
+            sharing.IsChecked = original && connected.IsChecked == true && store.ShareMemories;
+            proactive.IsChecked = original && connected.IsChecked == true && store.ProactiveEnabled;
             rebuilding = false;
             updateRoute();
+            updateVision();
             updateTip();
-        }), 0, 11, 0, 7));
+        }), 0, 8, 0, 5));
         modelControls.Children.Add(route);
         modelControls.Children.Add(AiField("服务地址", Input(endpoint, "服务地址", "https://…/v1")));
         modelControls.Children.Add(AiField("模型名称", Input(model, "模型名称", "填写服务提供的模型 ID")));
+        modelControls.Children.Add(Spaced(vision, 0, 5, 0, 0));
         var keyName = Sides(Label("API 密钥", 13, "ink", true), clearKey);
-        modelControls.Children.Add(Spaced(keyName, 0, 8, 0, 4));
+        modelControls.Children.Add(Spaced(keyName, 0, 7, 0, 3));
         modelControls.Children.Add(Input(key, "API 密钥", "输入密钥"));
         modelControls.Children.Add(Spaced(keyTip, 0, 5, 0, 7));
         var shareBlock = new StackPanel();
         shareBlock.Children.Add(privacy);
-        shareBlock.Children.Add(Spaced(shareDetails, 0, 4, 0, 0));
+        shareBlock.Children.Add(Spaced(shareDetails, 0, 2, 0, 0));
+        shareBlock.Children.Add(Spaced(careBlock, 0, 8, 0, 0));
         modelControls.Children.Add(PanelBox(shareBlock, "surface", 10, new Thickness(11, 6, 11, 10), "line"));
-        modelControls.Children.Add(Spaced(Label("测试仅发送固定短句。第三方接口可能按用量计费。", 12, "muted"), 0, 10, 0, 2));
         fields.Children.Add(modelControls);
         endpoint.TextChanged += delegate {
             if (rebuilding) return;
             // Never carry a newly typed credential into a different service address.
             key.Clear();
             sharing.IsChecked = false;
+            proactive.IsChecked = false;
             updateTip();
         };
+        model.TextChanged += delegate { if (!rebuilding) proactive.IsChecked = false; };
         key.PasswordChanged += delegate {
             if (rebuilding) return;
             erase = false;
@@ -183,7 +246,7 @@ internal sealed partial class ChatWindow
                 {
                     fields.IsEnabled = save.IsEnabled = true;
                     test.IsEnabled = connected.IsChecked == true;
-                    status.Text = "";
+                    status.Text = testTip;
                 }
             }
         }, "soft");
@@ -201,16 +264,21 @@ internal sealed partial class ChatWindow
                     store.Configure(online, service, endpoint.Text, model.Text, submitted);
             }
             store.ShareMemories = online && sharing.IsChecked == true;
+            store.ConfigureProactive(online && proactive.IsChecked == true, online ? limit : store.DailyLimit);
             Close();
         };
         save = TextButton("保存设置", delegate {
             if (busy) return;
             bool online = connected.IsChecked == true;
-            bool optIn = online && (!store.Online || !sameService() || sharing.IsChecked == true && !store.ShareMemories);
+            bool allowCare = proactive.IsChecked == true;
+            bool optIn = online && (!store.Online || !sameService() || sharing.IsChecked == true && !store.ShareMemories ||
+                allowCare && (!store.ProactiveEnabled || model.Text.Trim() != store.Model || limit > store.DailyLimit));
             if (optIn)
             {
                 string scope = "接收方为 " + Recipient(service, endpoint.Text.Trim()) + "。\n" +
-                    ScopeText + (sharing.IsChecked == true ? "\n" + MemoryScope : "") + "\n连接失败时会自动使用离线回复。";
+                    ScopeText + (sharing.IsChecked == true ? "\n" + MemoryScope : "") +
+                    (allowCare ? "\n" + CareScope(sharing.IsChecked == true) + "每日最多 " + limit + " 次，失败也计次，可能产生费用。" : "") +
+                    "\n连接失败时会自动使用离线回复。";
                 var info = Label(scope, 13, "muted");
                 info.LineHeight = 22;
                 Sheet("启用所选模型？", info, "确认启用", apply, false, null);

@@ -1,4 +1,4 @@
-﻿param([string]$InputExe=(Join-Path $PSScriptRoot '..\..\dist-v2.0.1\凌波丽桌宠.exe'),
+﻿param([string]$InputExe=(Join-Path $PSScriptRoot '..\..\dist-v2.0.1\绫波丽桌宠.exe'),
       [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Label='stride')
 $ErrorActionPreference='Stop'
 # Use the same resource stream, kinematics and composite as the installed

@@ -28,7 +28,8 @@ internal static partial class Probe {
             prev=t.Top;
             if(b.Top<-.01||b.Left<-.01||b.Right>pet.Width+.01||b.Bottom>head+.01||!b.Contains(t)){
                 if(clipped<10)Console.WriteLine("clip {0} {1} {2} {3}",size,pose,b,t);
-                log.WriteLine("{0},{1},{2:F3},{3:F3},{4:F3},{5:F3}",size,pose,b.Top,head-b.Bottom,t.Width,t.Height);
+                log.WriteLine("{0},{1},{2:F3},{3:F3},{4:F3},{5:F3},{6}",size,pose,b.Top,head-b.Bottom,t.Width,t.Height,
+                    Read<int>(Read<object>(actor,"Art"),"Id"));
                 clipped++;
             }
             if(message.ActualHeight>41)wrapped++;
@@ -40,17 +41,21 @@ internal static partial class Probe {
     static void Run(){
         Init();
         using(log=new StreamWriter("range.csv",false,new UTF8Encoding(true))){
-            log.WriteLine("scale,pose,bottom_space,head_gap,text_width,text_height");
-            for(int size=40;size<=250;size++){
-                Call(pet,"Apply",size);
-                foreach(var pose in new[]{"stand","stretch","walk","hand","read","sleep","pillow","aside","tilt","desk","knees","wave","listen","drink","drawing","shy"})
-                foreach(var text in new[]{"……我陪你。","雨停了，猫还在檐下。我想把这本书的下一页念给你听。","一二三四五六七八九十一二三四五六七八九十一二三四五六…"}){
-                    RenderText(size,pose,text);
+            log.WriteLine("scale,pose,bottom_space,head_gap,text_width,text_height,outfit");
+            foreach(int outfit in HasChibi?new[]{0,23}:new[]{0}){
+                Call(pet,"Outfit",outfit);
+                for(int size=40;size<=250;size++){
+                    Call(pet,"Apply",size);
+                    foreach(var pose in new[]{"stand","stretch","hand","read","sleep","pillow","aside","tilt","desk","knees","wave","listen","drink","drawing","shy",
+                        "eat","smile","flowers","look","hair","offer","yawn"})
+                    foreach(var text in new[]{"……我陪你。","雨停了，猫还在檐下。我想把这本书的下一页念给你听。","一二三四五六七八九十一二三四五六七八九十一二三四五六…"}){
+                        RenderText(size,pose,text);
+                    }
+                    // Deliberately close and re-open in the same dispatcher cycle.
+                    RenderText(size,"stretch","我在。");
+                    Call(pet,"DisplaySpeech","");
+                    RenderText(size,"stretch","雨停了，猫还在檐下。我想把这本书的下一页念给你听。");
                 }
-                // Deliberately close and re-open in the same dispatcher cycle.
-                RenderText(size,"stretch","我在。");
-                Call(pet,"DisplaySpeech","");
-                RenderText(size,"stretch","雨停了，猫还在檐下。我想把这本书的下一页念给你听。");
             }
         }
         Console.WriteLine("211 integer sizes, {0} sampled layouts, {1} three-line layouts, {2} clips, {3} moves, {4} internal clips, smallest top gap {5:F2}, smallest face gap {6:F2} DIP",panels,wrapped,clipped,bumped,cut,minTop,-maxBottom);

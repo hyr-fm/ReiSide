@@ -12,14 +12,33 @@ internal sealed class Frame
     public Rect Source;
     public double Height, Width;
     public double Pivot;
-    public Frame(BitmapSource bitmap,Int32Rect box,double height)
+    public Rect Ink=new Rect(0,0,1,1);
+    public Frame(BitmapSource bitmap,Int32Rect box,double height,int packedX=-1)
     {
+        // Eye, blink and page overlays use the original sheet coordinates.
         Source = new Rect(box.X,box.Y,box.Width,box.Height);
+        if(packedX>=0)box=new Int32Rect(packedX,0,box.Width,box.Height);
         var crop = new CroppedBitmap(bitmap,box);
         crop.Freeze();
         Image=crop;
         Height=height;
         Width=height*box.Width/box.Height;
+    }
+    // Anchor the axis of the skull, never the changing extent of an arm, shoe or scarf.
+    // Read just the upper slice of the silhouette once per frame when loading a costume.
+    internal static void Align(Frame frame)
+    {
+        var bitmap = new FormatConvertedBitmap(frame.Image, PixelFormats.Bgra32, null, 0);
+        int w = bitmap.PixelWidth, y = bitmap.PixelHeight * 4 / 100;
+        int rows = Math.Max(1, bitmap.PixelHeight * 11 / 100);
+        byte[] pixels = new byte[w * rows * 4];
+        bitmap.CopyPixels(new System.Windows.Int32Rect(0, y, w, rows), pixels, w * 4, 0);
+        int count = 0;
+        double sum = 0;
+        for (int row = 0, p = 3; row < rows; row++)
+            for (int x = 0; x < w; x++, p += 4)
+                if (pixels[p] >= 128) { sum += x + .5; count++; }
+        if (count != 0) frame.Pivot = (.5 - sum / (count * (double)w)) * frame.Width;
     }
     public void AlignFeet(){
         var image=new FormatConvertedBitmap(Image,PixelFormats.Bgra32,null,0);
@@ -34,19 +53,25 @@ internal sealed class Frame
         // Both coat portraits are supplied at roughly twice the density of
         // the pose sheets. Filter once before WPF scales to the screen. Keep
         // the source rectangle unchanged for the high-resolution eye masks.
-        if(Image.PixelHeight<Height*8)return;
-        var filtered=new TransformedBitmap(Image,new ScaleTransform(.5,.5));
-        filtered.Freeze();Image=filtered;
+        if(Image.PixelHeight>=Height*8){
+            var filtered=new TransformedBitmap(Image,new ScaleTransform(.5,.5));
+            filtered.Freeze();Image=filtered;
+        }
+        // The two coat portraits have padded, hand-calibrated crops. Keep
+        // the original eye coordinates and measure their visible part once.
+        var bounds=SheetData.Measure("coat-ink",Image,1)[0];
+        double w=Image.PixelWidth,h=Image.PixelHeight;
+        Ink=new Rect(bounds.X/w,bounds.Y/h,bounds.Width/w,bounds.Height/h);
     }
 }
 
-internal sealed class Wardrobe
+internal sealed partial class Wardrobe
 {
-    public readonly Frame[] Still=new Frame[4];
+    public readonly Frame[] Still;
     Frame[] actions,sitting,floor;
     readonly Frame[][] reactions=new Frame[3][];
     static Frame[] Set(string name,params double[] heights){
-        var a=new Frame[4];Sheet(name,a,heights);return a;
+        var a=new Frame[heights.Length];Sheet(name,a,heights);return a;
     }
     public Frame[] Action{get{return actions??(actions=Set("action"+Id,110,205,143,143));}}
     public Frame[] Sit{get{
@@ -55,7 +80,7 @@ internal sealed class Wardrobe
             // The stool is the same width in all four panels. Register its
             // outside leg to the first standing pose, not the changing box
             // of the torso and hair as she leans forward.
-            Stride.Align(sitting[0]);
+            Frame.Align(sitting[0]);
             double stool=sitting[0].Pivot+sitting[0].Width*.5;
             foreach(Frame f in sitting)f.Pivot=stool-f.Width*.5;
         }
@@ -67,9 +92,11 @@ internal sealed class Wardrobe
             Sheet("floor"+Id,floor,new double[]{180,164,147,129,111});
             // A short forward lean followed by weight shifting back onto
             // the floor. Register on the skull, never the widening skirt.
-            double[] lean={0,-4,-4,-1,2.5};
+            // The school uniform's standing head is 5.5 DIP left of centre.
+            // Split that shift across the first bend instead of snapping upright.
+            double[] lean={Id==0?-3:0,-4,-4,-1,2.5};
             for(int i=0;i<floor.Length;i++){
-                Stride.Align(floor[i]);
+                Frame.Align(floor[i]);
                 floor[i].Pivot+=lean[i];
             }
         }
@@ -102,8 +129,6 @@ internal sealed class Wardrobe
         return tilt[age<.12?0:age<.25?1:age<.43?2:age<3.50?3:age<3.65?2:age<3.81?1:0];
     }
     public static readonly string[] Responses={"look","tilt","smile","shy","hair","wave","offer","hand","drawing","flowers","listen","yawn"};
-    private Stride steps;
-    public Stride Steps {get{return steps??(steps=new Stride(Id));}}
     static Frame[] night;
     public static Frame Pillow(double age){
         if(night==null){
@@ -113,8 +138,14 @@ internal sealed class Wardrobe
         double t=age%19;
         return night[t<4?0:t<5.5?1:t<9?2:3];
     }
+    // Appearance keys are persisted in profiles and also identify their own atlases.
+    public const int McEva=22;
+    public static readonly int[] OutfitIds={0,1,2,3,4,RadioFila,McEva,Chibi};
+    public static readonly int[] AppearanceIds={0,1,2,3,4,5,RadioFila,McEva,Chibi};
     public readonly int Id;
-    public static readonly string[] Names={"蓝白校服","白色驾驶服","针织衫与绿裙","深色大衣与围巾","牛角扣大衣 · 戴帽","牛角扣大衣 · 放下帽子"};
+    public const int RadioFila=6;
+    public static readonly string[] Names={"蓝白校服","白色驾驶服","针织衫与绿裙","深色大衣与围巾","牛角扣大衣 · 戴帽","牛角扣大衣 · 放下帽子","蓝白外套与条纹长裙"};
+    public static string NameOf(int id){return id==McEva?"米色风衣与长靴":id==Chibi?"Q 版校服":Names[id];}
     public static readonly string[] Basic={"stand","desk","knees","read"};
     public static readonly string[] Events={"sleep","stretch","drink","eat"};
 
@@ -127,49 +158,49 @@ internal sealed class Wardrobe
             b.Freeze(); return b;
         }
     }
-    // Measure the transparent gutters, as the drawings are not aligned to a rigid grid.
     public static void Sheet(string name,Frame[] output,double[] heights)
     {
-        var bitmap=Read(name);
-        int w=bitmap.PixelWidth,h=bitmap.PixelHeight;
-        var f=new FormatConvertedBitmap(bitmap,PixelFormats.Bgra32,null,0);
-        byte[] p=new byte[w*h*4]; f.CopyPixels(p,w*4,0);
-        int[] count=new int[w], top=new int[w], bottom=new int[w];
-        for(int x=0;x<w;x++)top[x]=h;
-        for(int y=0,k=3;y<h;y++)for(int x=0;x<w;x++,k+=4)if(p[k]>72){
-            count[x]++;top[x]=Math.Min(top[x],y);bottom[x]=y;
-        }
-        int cells=output.Length;
-        int[] cuts=new int[cells+1];cuts[cells]=w;
-        for(int i=1;i<cells;i++){
-            int target=w*i/cells,best=target;
-            double score=double.MaxValue;
-            for(int x=target-w/(2*cells);x<target+w/(2*cells);x++){
-                double cost=Math.Abs(target-x)*.01;
-                for(int j=-3;j<=3;j++)cost+=count[x+j];
-                if(cost<score){score=cost;best=x;}
+        using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream(name+".sheet")){
+            Int32Rect[] boxes;
+            BitmapSource bitmap;
+            if(stream==null){
+                bitmap=Read(name);
+                boxes=SheetData.Measure(name,bitmap,output.Length);
+            }else{
+                boxes=new Int32Rect[output.Length];
+                bitmap=SheetData.Decode(stream,boxes);
             }
-            cuts[i]=best;
-        }
-        for(int i=0;i<cells;i++){
-            int l=w,r=0,t=h,b=0;
-            for(int x=cuts[i];x<cuts[i+1];x++) if(count[x]>=3){
-                l=Math.Min(l,x);r=x;t=Math.Min(t,top[x]);b=Math.Max(b,bottom[x]);
+            int x=0;
+            for(int i=0;i<boxes.Length;i++){
+                var box=boxes[i];
+                // Zero-height slots are replaced by a different sheet below.
+                if(heights[i]>0){
+                    if(box.IsEmpty)throw new InvalidDataException(name+" missing frame "+i);
+                    output[i]=new Frame(bitmap,box,heights[i],stream==null?-1:x);
+                }
+                x+=box.Width;
             }
-            if(b<=t || r<=l)throw new InvalidDataException(name+" "+i);
-            output[i]=new Frame(bitmap,new Int32Rect(l,t,r-l+1,b-t+1),heights[i]);
         }
+    }
+    static string BaseSheet(int id){return id==0?"poses":id==1?"pilot":"base"+id;}
+    static Frame Coat(int id){
+        Frame frame=Set(id==4?"winter":"duffle",180)[0];
+        frame.MatchStandingDensity();
+        return frame;
+    }
+    internal static BitmapSource Preview(int id){
+        if(id==4||id==5)return Coat(id).Image;
+        if(id==Chibi)return Set("q23Base",180,165,143,168)[0].Image;
+        return Set(BaseSheet(id),180,0,0,0)[0].Image;
     }
     public Wardrobe(int id)
     {
         Id=id;
-        Sheet(id==0?"poses":id==1?"pilot":"base"+id,Still,new double[]{180,124,90,143});
-        // Downcast pose only. Selecting a whole new drawing to blink moved
-        // the desk, shoulders and hair by several pixels at larger sizes.
-        Still[1]=Set("dream"+Id,124,124,124,124)[3];
-        if(id==4) Still[0]=new Frame(Read("winter"),new Int32Rect(200,6,480,1745),180);
-        if(id==5) Still[0]=new Frame(Read("duffle"),new Int32Rect(180,27,524,1710),180);
-        if(id>=4)Still[0].MatchStandingDensity();
+        if(id==Chibi){Still=Set("q23Base",180,165,143,168);LoadChibi();return;}
+        bool coat=id==4||id==5,desk=id==RadioFila||id==McEva;
+        Still=Set(BaseSheet(id),coat?0:180,desk?124:0,90,143);
+        if(!desk)Still[1]=Set("dream"+Id,0,0,0,124)[3];
+        if(coat)Still[0]=Coat(id);
     }
 }
 
@@ -181,14 +212,13 @@ internal sealed class Actor : FrameworkElement
     public double PaintedLids=double.NaN;
     public double LidAmount {get{return DeskLids.Amount(Age,Blink);}}
     public bool FixedDesk {get{return Pose=="desk"&&Transition<0;}}
-    public bool Leftward;
-    public double StepsTaken,Turn=-1,HeartUntil,RestAge;
-    public double StepWidth=Stride.Cycle*.5,FootCorrection;
-    public Footfall? Landing;
-    public int SectionSteps=-1;
+    public bool FaceRight;
+    // Target and its orientation describe the same painted frame until the next render.
+    public bool Mirrored {get;private set;}
+    public double HeartUntil;
+    public double GestureRemaining=double.PositiveInfinity,GestureHeight;
     public double PageStart=double.NegativeInfinity;
     public double PageTime{get{return Time-PageStart<12?Time-PageStart:(Age+14)%21;}}
-    public string Rest;
     public Rect Target;
     public double Ground, HeadY;
     public int Previous=1, Transition=-1;
@@ -196,8 +226,6 @@ internal sealed class Actor : FrameworkElement
     public int SeatStages=4;
     public double SeatRate {get{return FloorSeat?8.75:7;}}
     public bool CanTouch;
-    public Rect TouchPad=Rect.Empty;
-    static readonly Brush HitFilm=new SolidColorBrush(Color.FromArgb(2,128,152,180));
     static readonly Brush Rose=new SolidColorBrush(Color.FromRgb(207,100,116));
     public Actor(){RenderOptions.SetBitmapScalingMode(this,BitmapScalingMode.HighQuality);}
     // Use this pose's drawing even before WPF has arranged the next frame.
@@ -209,15 +237,15 @@ internal sealed class Actor : FrameworkElement
         int feeling=Array.IndexOf(Wardrobe.Responses,Pose);
         Frame f;
         if(Transition>=0) { f=(FloorSeat?Art.Floor:Art.Sit)[Transition]; pose=-1; }
-        else if(Pose=="aside"){f=Art.Aside(Age);pose=-1;}
-        else if(Pose=="walk")f=Art.Steps.Turn(Turn);
+        else if(Pose=="aside"){f=Art.Aside(GestureRemaining<.42?4-GestureRemaining*3.2:Age);pose=-1;}
         else if(Pose=="desk")f=Art.Still[1];
-        else if(Pose=="pillow")f=Wardrobe.Pillow(Age);
+        else if(Pose=="pillow")f=Art.Id==Wardrobe.Chibi?Art.ChibiPillow(Age):Wardrobe.Pillow(Age);
         else if(feeling>=0){
-            if(Pose=="listen"&&Age<.3)f=Art.Still[3];
+            if(Pose=="listen"&&(Age<.22||GestureRemaining<.18))f=Art.Still[3];
+            else if(Pose=="wave"&&Art.Id==Wardrobe.Chibi)f=Art.ChibiWave(Age);
             else if(Pose=="wave"&&Age<.25)f=Art.React(4);
             else if(Pose=="shy"&&Age<.22)f=Art.React(2);
-            else if(Pose=="tilt")f=Art.Tilt(Age);
+            else if(Pose=="tilt")f=Art.Tilt(GestureRemaining<.4?4-GestureRemaining*1.25:Age);
             else f=Art.React(feeling);
         }
         else if(action>=0) f=Art.Action[action];
@@ -230,8 +258,14 @@ internal sealed class Actor : FrameworkElement
             // Heights above the floor, excluding the window's 3-DIP inset.
             // Include the entire action, not the bob of a single frame.
             if(Pose=="stretch")return TallestPose;
+            if(GestureHeight>0)return GestureHeight;
             if(Pose=="hand"&&Time<HeartUntil)return 194;
-            if(Transition>=0||Pose=="walk"||Pose=="aside")return 180;
+            if(Transition>=0||Pose=="aside")return 180;
+            if(Art.Id==Wardrobe.Chibi){
+                if(Pose=="pillow")return Wardrobe.ChibiRestHeight+21;
+                int index;
+                return Drawing(out index).Height+(Pose=="sleep"?21:0);
+            }
             if(Pose=="sleep")return 110+21;
             if(Pose=="pillow")return 111+21;
             if(Pose=="tilt")return 143;
@@ -239,44 +273,57 @@ internal sealed class Actor : FrameworkElement
             return Drawing(out pose).Height;
         }
     }
+    // Both drawing and screen placement use the current frame's actual
+    // pivot and orientation, including when a reaction changes the art.
+    // The Q turn starts on its own standing frame. Flipping that frame
+    // independently swaps the toy between hands at both ends of the turn.
+    bool Mirror {get{return Pose=="aside"&&Transition<0&&Art.Id!=Wardrobe.Chibi?!FaceRight:FaceRight;}}
+    Rect FrameBox(Frame f,double center,double ground,double rise)
+    {
+        double h=f.Height*Zoom+rise,w=f.Width*Zoom;
+        return new Rect(center-w/2+f.Pivot*Zoom,ground-h,w,h);
+    }
+    internal Rect BodyBounds(double width,double height)
+    {
+        int pose;
+        Frame f=Drawing(out pose);
+        // Reserve the top of a breath without moving the window every frame.
+        Rect r=FrameBox(f,width*.5,height-3*Zoom,FixedDesk?0:Zoom*.55);
+        r=new Rect(r.X+f.Ink.X*r.Width,r.Y+f.Ink.Y*r.Height,f.Ink.Width*r.Width,f.Ink.Height*r.Height);
+        if(Mirror)r.X=width-r.Right;
+        return r;
+    }
     protected override void OnRender(DrawingContext dc)
     {
         if(Art==null)return;
         double z=Zoom;
-        bool walking=Pose=="walk"&&Transition<0, pat=Pose=="hand"&&Time<HeartUntil&&Transition<0;
+        bool pat=Pose=="hand"&&Time<HeartUntil&&Transition<0;
         int pose;
         Frame f=Drawing(out pose);
         double wave=Math.Sin(Time*1.67), center=ActualWidth*.5, y=ActualHeight-3*z;
         Ground=y;
-        double h=f.Height*z,w=f.Width*z;
-        double rise=walking||FixedDesk?0:z*wave*.55;
+        double rise=FixedDesk?0:z*wave*.55;
         if(pat)rise-=Math.Pow(Math.Sin(Math.Min(Age,1.2)*Math.PI/1.2),2)*3*z;
-        double shift=f.Pivot*z;
-        var dest=new Rect(center-w/2+shift,y-h-rise,w,h+rise);
-        bool profile=walking&&Art.Steps.Profile(f);
-        if(profile){
-            bool moving=Rest!="pause"&&Turn<0;
-            var cycle=Landing??(moving?Footfall.Sample(StepsTaken/(Stride.Cycle*.5),SectionSteps,StepWidth):new Footfall());
-            dest=Art.Steps.Side.Arrange(center,y,z,cycle,FootCorrection);
-        }
-        bool mirror=walking&&Leftward&&(Turn<0||Math.Abs(Turn-.5)>.05556);
+        var dest=FrameBox(f,center,y,rise);
+        bool mirror=Mirror;
+        Mirrored=mirror;
         Target=mirror?new Rect(2*center-dest.Right,dest.Y,dest.Width,dest.Height):dest;HeadY=dest.Top;
-        if(CanTouch){
-            var hit=Target;hit.Inflate(2,2);
-            dc.DrawRectangle(HitFilm,null,hit);
-            if(!TouchPad.IsEmpty)dc.DrawEllipse(HitFilm,null,
-                new Point(TouchPad.Left+TouchPad.Width/2,TouchPad.Top+TouchPad.Height/2),TouchPad.Width/2,TouchPad.Height/2);
-        }
         if(mirror)dc.PushTransform(new ScaleTransform(-1,1,center,y));
-        if(profile)Art.Steps.Side.Draw(dc,center,y,z);
-        else dc.DrawImage(f.Image,dest);
+        // Let Windows route alpha-zero pixels to the desktop. A subtle
+        // one-DIP outline keeps small features clickable.
+        if(CanTouch){
+            var hit=dest;hit.Inflate(1,1);
+            dc.PushOpacity(2.0/255);dc.DrawImage(f.Image,hit);dc.Pop();
+        }
+        dc.DrawImage(f.Image,dest);
         PaintedLids=FixedDesk?LidAmount:double.NaN;
-        if(FixedDesk)DeskLids.Draw(dc,Art.Id,f.Source,dest,PaintedLids);
+        if(FixedDesk&&Art.Id!=Wardrobe.Chibi)DeskLids.Draw(dc,Art.Id,f.Source,dest,PaintedLids);
         else if(pose>=0){
-            Eyes.Draw(dc,Art.Id,pose,f.Source,dest,Blink,LookX,LookY,pat);
+            if(Art.Id==Wardrobe.Chibi)
+                ChibiEyes.Draw(dc,pose,f,dest,FixedDesk?PaintedLids:Blink,mirror?-LookX:LookX,LookY);
+            else Eyes.Draw(dc,Art.Id,pose,f,dest,Blink,mirror?-LookX:LookX,LookY,pat);
             if(pose==3) BookPage.Draw(dc,Art.Id,f.Source,dest,PageTime);
         }
-        if(mirror)dc.Pop();
         if(pat){
             for(int i=0;i<3;i++){
                 double a=(Age+i*.5)%1.5/1.5;
@@ -286,13 +333,15 @@ internal sealed class Actor : FrameworkElement
                 dc.DrawGeometry(Rose,null,Heart);dc.Pop();dc.Pop();dc.Pop();
             }
         }
+        if(mirror)dc.Pop();
         if(Pose=="sleep"||Pose=="pillow"&&Age%19>=9){
             for(int i=0;i<2;i++){
                 double a=(Time*.45+i*.5)%1;
                 var text=new FormattedText("z",System.Globalization.CultureInfo.InvariantCulture,
                     FlowDirection.LeftToRight,new Typeface("Georgia"),(10+4*a)*z,Brushes.SlateGray,VisualTreeHelper.GetDpi(this).PixelsPerDip);
                 dc.PushOpacity(.9*Math.Sin(a*Math.PI));
-                dc.DrawText(text,new Point(dest.Left+(10+8*a)*z,dest.Top-(a*20)*z));
+                double offset=(10+8*a)*z;
+                dc.DrawText(text,new Point(mirror?Target.Right-offset-text.Width:Target.Left+offset,dest.Top-(a*20)*z));
                 dc.Pop();
             }
         }

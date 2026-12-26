@@ -20,7 +20,8 @@ internal static partial class Probe {
     }
     static void Command(string cmd){
         if(cmd=="outfit"){
-            outfit=(outfit+1)%6;
+            var looks=Appearances();
+            outfit=looks[(Array.IndexOf(looks,outfit)+1)%looks.Length];
             Call(pet,"Outfit",outfit);
         }else if(cmd=="hood"){
             if(Read<int>(Read<object>(actor,"Art"),"Id")<4)Call(pet,"Outfit",4);
@@ -33,8 +34,7 @@ internal static partial class Probe {
             Pulse(0);
             object t=Make("Trail",at,toLeft?at-300:at,toLeft?at:at+300,25,16.0,1.0,new Random(1));
             Set(pet,"trail",t);Set(actor,"Leftward",toLeft);
-        }else if(cmd=="pat")Call(pet,"Touch","head");
-        else Call(pet,"Do",cmd);
+        }else Call(pet,"Do",cmd);
         Note(cmd);
     }
     static void Run(){
@@ -66,8 +66,7 @@ internal static partial class Probe {
         sprite.MouseLeftButtonUp+=delegate(object s,System.Windows.Input.MouseButtonEventArgs e){
             var pt=e.GetPosition(sprite);var pos=new Point(pt.X/ratio,pt.Y/ratio);
             if(!Read<Rect>(actor,"Target").Contains(pos))return;
-            string zone=(string)Call(pet,"Zone",pos);
-            Call(pet,"Touch",zone);Note(zone);
+            Call(pet,"Tap",false);Note(Activity());
         };
         var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(32)};
         var timeout=DateTime.UtcNow.AddMinutes(4);
@@ -78,7 +77,7 @@ internal static partial class Probe {
             string state=Activity()+id+message.Text;
             if(seen!=state){
                 seen=state;
-                hint.Text="隔离试玩  ·  无正式档案      "+new[]{"蓝白校服","白色驾驶服","针织衫与绿裙","深色大衣与围巾","牛角扣大衣 · 戴帽","牛角扣大衣 · 放下帽子"}[id]+"      可轻点她或书本";
+                hint.Text="隔离试玩  ·  无正式档案      "+new[]{"蓝白校服","白色驾驶服","针织衫与绿裙","深色大衣与围巾","牛角扣大衣 · 戴帽","牛角扣大衣 · 放下帽子"}[id]+"      轻点她即可";
                 Note(Activity());
             }
         };

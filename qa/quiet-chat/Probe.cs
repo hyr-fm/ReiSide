@@ -31,6 +31,8 @@ internal class Probe
         Check(!s.Online && s.FirstRun,"offline");
         foreach (string q in new[]{"来这边坐坐","换个地方","先别走","停下来","陪我工作","散步一会儿","回到出发点","放下帽子","戴上帽子","丽，来这边坐坐吧","请你把帽子放下来","你能不能陪我工作？","一起散散步吧","别动","换个位置"}) {
             string line=Send(q);
+            if(q=="换个地方"||q=="换个位置"||q=="回到出发点"||q.Contains("步"))
+                Check(line.Contains("拖"),"manual placement guidance for "+q);
             Check(line.Length<23 && !line.Contains("？") && !line.Contains("已经") && !line.Contains("怎么") && !line.Contains("还有呢"),q);
         }
         Check(s.Memories.Count==0,"actions");
@@ -38,7 +40,7 @@ internal class Probe
             string a=Send(q);
             Check(a.Contains("不打断")||a.Contains("安静地陪")||a.Contains("继续做"),q);
         }
-        foreach(string q in new[]{"牵牵手","给我画只猫","换个地方走走","坐下来吧","一起专注25分钟","结束专注","一起专注二十五分钟","和我一起专注半小时","提前结束专注"}) {
+        foreach(string q in new[]{"牵牵手","给我画只猫","歪歪头","换个地方走走","坐下来吧","一起专注25分钟","结束专注","一起专注二十五分钟","和我一起专注半小时","提前结束专注"}) {
             string a=Send(q);
             Check(a.Length<25 && !a.Contains("怎么") && !a.Contains("已经") && !a.Contains("还有呢") &&
                 !a.Contains("后来呢") && !a.Contains("不确定") && !a.Contains("哪一部分") && !a.Contains("画好啦"),q);

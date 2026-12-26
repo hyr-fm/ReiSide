@@ -2,7 +2,7 @@
 <html lang="zh-CN"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>凌波丽 2.0.1 · AI 试玩手记</title>
+<title>绫波丽 2.0.1 · AI 试玩手记</title>
 <style>
 :root{color-scheme:light;--paper:#fcfcfa;--ink:#203b48;--body:#394f5a;--quiet:#647985;--teal:#236769;--tint:#e6f1ed;--line:#dce5e5}
 *{box-sizing:border-box}
@@ -90,7 +90,7 @@ footer{border-top:1px solid var(--line);font-size:13px;padding-bottom:34px;flex-
 @media print{body{font-size:11pt;background:white}nav,.jump{display:none}article,header,footer{padding:14px 0}figure,.timeline,.box,li,.call,table,h3{break-inside:avoid}h2,h3{break-after:avoid}details>*,details[open]>*{display:block}table{display:table!important}header,main,footer{width:100%}}
 </style>
 <body>
-<header><b>凌波丽 · 2.0.1</b><nav><a href="#changes">修复对照</a><a href="#ideas">试玩发现</a><a href="#evidence">验证记录</a><a class="jump" href="散步与日常对照.html">打开前后回放 ↗</a></nav></header>
+<header><b>绫波丽 · 2.0.1</b><nav><a href="#changes">修复对照</a><a href="#ideas">试玩发现</a><a href="#evidence">验证记录</a><a class="jump" href="散步与日常对照.html">打开前后回放 ↗</a></nav></header>
 <main>
 <section class="hero">
   <div><div class="eyebrow">桌面陪伴　/　AI 试玩手记</div>
@@ -194,12 +194,12 @@ footer{border-top:1px solid var(--line);font-size:13px;padding-bottom:34px;flex-
  <details>
  <summary>试玩方式与资料接续</summary>
  <p class="caption">AI 按固定场景调用程序的坐标命中、点击队列、指令、行为计时、离线对话与记忆存取，逐帧检查画面。实际窗口检查测量位置。桌面前台接管遇到用户输入后已停止，组合互动结论采用程序内自动测试。结果没有覆盖所有系统负载和显示器的视觉拖影。</p>
- <p class="caption">以 2.0 写入一份虚构聊天档案，2.0.1 重开后可读出昵称「青禾」与「喜欢桂花乌龙」，保留好感度 35.5。用复制的设置字典核对了 140% 缩放、大衣放下帽子、提醒频率、置顶和穿透。两版正式程序继续使用同一数据目录与单实例标识。没有修改正式设置或开机启动项。</p>
+ <p class="caption">以 2.0 写入一份虚构聊天档案，2.0.1 重开后可读出昵称「青禾」与「喜欢桂花乌龙」，保留好感度 35.5。在隔离的设置文件中核对了 140% 缩放、大衣放下帽子、提醒频率、置顶和穿透。两版正式程序继续使用同一数据目录与单实例标识。没有修改正式设置或开机启动项。</p>
  <p class="caption">各项日常行为在独立的测试场景中复现。安静一小时与 30 分钟工作测试关闭了工作提醒。成对测试用相同日程种子，聊天的个别措辞可随机变化。所有数字都是程序测试结果，不能推断真实用户中的发生比例。</p>
  <p class="caption">2.0 程序的 SHA-256<br><code>{{oldHash}}</code></p>
  <p class="caption">2.0.1 程序的 SHA-256<br><code>{{newHash}}</code></p>
  </details>
 </article>
 </main>
-<footer><span>凌波丽 · 桌面陪伴　/　2.0.1</span><div class="links"><a href="#changes">返回对照</a><a href="散步与日常对照.html">打开离线回放 ↗</a></div></footer>
+<footer><span>绫波丽 · 桌面陪伴　/　2.0.1</span><div class="links"><a href="#changes">返回对照</a><a href="散步与日常对照.html">打开离线回放 ↗</a></div></footer>
 </body></html>

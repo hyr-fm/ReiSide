@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; media-src blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>散步与日常 · 凌波丽 2.0 和 2.0.1 对照</title>
+<title>散步与日常 · 绫波丽 2.0 和 2.0.1 对照</title>
 <style>
 :root{color-scheme:light;--page:#f7f8f9;--bg:#fff;--ink:#213744;--text:#4d6371;--faint:#6c7f8b;--rule:#dde5e9;--accent:#236b70;--pale:#e7f2f0;--sky:#f2f6f9;--line:#c5d7dd}
 *{box-sizing:border-box}
@@ -95,7 +95,7 @@ dialog button{margin-left:auto;background:var(--accent);color:white;display:bloc
 <header>
   <div class="row">
     <div class="avatar"><img id="face" alt=""></div>
-    <div><h1>散步与日常</h1><p class="sub">凌波丽 · 桌面陪伴</p></div>
+    <div><h1>散步与日常</h1><p class="sub">绫波丽 · 桌面陪伴</p></div>
   </div>
   <div class="actions"><span class="version">2.0　→　2.0.1</span>
     <button class="outline" id="show"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v.5"/></svg>对照说明</button>

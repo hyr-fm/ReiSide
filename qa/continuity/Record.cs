@@ -127,7 +127,7 @@ internal static partial class Probe {
         using(var file=File.OpenRead(inputPath))digest=BitConverter.ToString(sha.ComputeHash(file)).Replace("-","").ToLowerInvariant();
         var json=new JavaScriptSerializer{MaxJsonLength=20000000};
         File.WriteAllText(Path.Combine(capture,"build.json"),json.Serialize(new{version=assembly.GetName().Version.ToString(),sha256=digest}));
-        for(int id=0;id<6;id++){
+        foreach(int id in Appearances()){
             folder=Path.Combine(capture,id.ToString());Directory.CreateDirectory(folder);
             pictures=new List<int[]>();seenImage=new Dictionary<string,int>();bytes=0;
             var trip=Trip(id,false);

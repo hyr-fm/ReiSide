@@ -27,14 +27,14 @@ internal sealed partial class Pet {
         cfg["pass"]="0";
         Action<double,double> point=(x,py)=>TrackStroke(new Point(Left+x,Top+py),now+=.032);
         Action<double> head=x=>point(mid+x*z,y);
-        Check(Zone(new Point(mid-10*z,y))=="head"&&Zone(new Point(mid+10*z,y))=="head","head range");
+        Check(OnHair(new Point(mid-10*z,y))&&OnHair(new Point(mid+10*z,y)),"head range");
         for(int j=0;j<220;j++){
             point(j%2==0?r.Left-15:r.Right+15,y);
             head(0);head(0);
         }
-        Check(taps==0&&life.Bubble==""&&actor.TouchPad.IsEmpty,"repeated entry");
+        Check(taps==0&&life.Bubble==""&&!pressed,"repeated entry");
         for(int j=0;j<280;j++)head(j%2==0?-2:2);
-        Check(taps==0&&actor.TouchPad.IsEmpty,"stationary hover and jitter");
+        Check(taps==0&&life.Bubble=="","stationary hover and jitter");
         ResetStroke();
         head(-10);head(10);point(mid,r.Bottom-1);head(-10);
         Check(taps==0,"cross shoulder and return");
@@ -42,7 +42,7 @@ internal sealed partial class Pet {
         Check(taps==0,"pause and return");
         head(10);Service(now,true);head(-10);
         Check(taps==0,"app pause and return");
-        head(10);pending="head";clickDue=now+1;Service(now,false);pending=null;head(-10);
+        head(10);BeginPress(new Point(mid,y));UpdatePress(initial,false);head(-10);
         Check(taps==0,"click and return");
         head(10);head(6);head(10);
         Check(taps==0,"one direction and tiny reversal");
@@ -62,8 +62,20 @@ internal sealed partial class Pet {
         }
         Left=before;
         Check(taps==2,"moving window stationary pointer");
-        initial=new Point(Left+mid,Top+y);clickZone="head";QueueTouch();
-        Check(!actor.TouchPad.IsEmpty&&pending=="head","real click still preserves pad");
+        // The offscreen clock is stopped. Deliver the elapsed time since the earlier tap.
+        Service(now,false);
+        int version=life.BubbleVersion;
+        BeginPress(new Point(mid,y));UpdatePress(initial,false);
+        string first=life.Bubble;
+        Check(life.BubbleVersion==version,"first click triggered touch before confirmation");
+        BeginPress(new Point(mid,y));UpdatePress(initial,false);
+        Service(.27,false);
+        Check(life.BubbleVersion==version&&life.Bubble==first&&openCount==0,"double click triggered interaction");
+        BeginPress(new Point(mid,y));UpdatePress(initial,false);
+        Service(now+.30,false);
+        Check(life.BubbleVersion==version+1&&life.Bubble!=first&&message.Text==life.Bubble&&openCount==0&&taps==2,"third tap resumes without a stroke or chat");
+        BeginPress(new Point(mid,y));UpdatePress(initial,false);Service(.201,false);
+        Check(life.BubbleVersion==version+2&&message.Text==life.Bubble&&openCount==0,"single follows stroke and triple");
         Check(life.Generation==gen&&life.Pose=="desk","stable pose");
         Console.WriteLine("PASS outfit {4} {0}% {1} checks | head region width={2:F1} DIP | {3} intentional strokes",percent,checks,r.Width*.57,taps,clothes.Id);
         return checks;
@@ -79,7 +91,7 @@ internal static class StrokeProbe {
     [STAThread] static int Main(){
         try{
             int count=0;
-            for(int id=0;id<6;id++){
+            foreach(int id in Wardrobe.AppearanceIds){
                 var clothes=new Wardrobe(id);
                 foreach(int percent in new[]{40,60,100,140,180,250}){
                     var p=new Pet(true);count+=p.ProbeStroke(percent,clothes);

@@ -13,8 +13,8 @@ internal sealed partial class Life {
 
 internal static class TouchProbe {
     static int checks, clicks, chats, sequences;
-    static readonly string[] zones={"head","shoulder","hand","book","cup","hold"};
-    static readonly string[] poses={"read","walk","desk","stand","knees"};
+    static readonly string[] inputs={"tap","hold","pat"};
+    static readonly string[] poses={"read","desk","stand","knees"};
     static void Verify(bool ok,string description) {
         ++checks;
         if (!ok) throw new InvalidOperationException(description);
@@ -37,18 +37,19 @@ internal static class TouchProbe {
         Verify(l.Generation==generation,prefix+"animation generation changed");
         Verify(Math.Abs(l.Remaining-remaining)<1e-7,prefix+"temporary animation timer changed");
     }
-    static string Click(Life l,string zone) {
+    static string Click(Life l,string input) {
         string old=l.Pose;
         int generation=l.Generation;
         double remaining=l.Remaining;
         l.ClearBubble();
-        l.Touch(zone);
-        Stable(l,old,generation,remaining,zone);
-        Verify(!string.IsNullOrWhiteSpace(l.Bubble),old+" / "+zone+" missing bubble");
+        if(input=="pat")l.Pat();
+        else l.Tap(input=="hold");
+        Stable(l,old,generation,remaining,input);
+        Verify(!string.IsNullOrWhiteSpace(l.Bubble),old+" / "+input+" missing bubble");
         string line=l.Bubble;
         l.Tick(.08,0,false);
-        Stable(l,old,generation,Math.Max(0,remaining-.08),zone+" next tick");
-        Verify(l.Bubble==line,old+" / "+zone+" bubble lost");
+        Stable(l,old,generation,Math.Max(0,remaining-.08),input+" next tick");
+        Verify(l.Bubble==line,old+" / "+input+" bubble lost");
         clicks++;
         return line;
     }
@@ -57,18 +58,18 @@ internal static class TouchProbe {
         int generation=l.Generation;
         var lines=new List<string>();
         for(int i=1;i<=7;i++) {
-            string line=Click(l,"head");
-            Verify(l.TouchNumberForTest==i,"tap streak "+pose+" / "+i);
+            string line=Click(l,"pat");
+            Verify(l.TouchNumberForTest==i, "stroke streak "+pose+" / "+i);
             Verify(!lines.Contains(line),"repeated reply "+pose+" / "+i);
             lines.Add(line);
             l.Tick(duration-.08,0,false);
         }
-        Verify(l.Pose==pose && l.Generation==generation,"seven-tap chain pose "+pose);
+        Verify(l.Pose==pose && l.Generation==generation,"seven-stroke chain pose "+pose);
         // No input during cooldown. Reporting idle=0 for this entire pause
-        // would incorrectly simulate over 35 seconds of uninterrupted typing.
+        // would incorrectly simulate uninterrupted typing.
         l.Tick(12,12,false);
         Verify(l.Bubble=="",pose+" bubble timeout");
-        Click(l,"head");
+        Click(l,"pat");
         Verify(l.TouchNumberForTest==1,"touch cooldown "+pose);
         Verify(l.Pose==pose && l.Generation==generation,"cooldown pose "+pose);
         if(affection==0 && duration==.8)
@@ -89,7 +90,7 @@ internal static class TouchProbe {
             Stable(l,pose,generation,remaining,"Emotion "+message);
             l.ReactToMessage(message);
             Stable(l,pose,generation,remaining,"ReactToMessage "+message);
-            const string reply="嗯，我在听。";
+            const string reply="嗯，我在听";
             l.Reply(reply);
             Stable(l,pose,generation,remaining,"Reply "+message);
             Verify(l.Bubble==reply,pose+" reply text");
@@ -101,13 +102,13 @@ internal static class TouchProbe {
     }
     static void BusyBoundary() {
         foreach(string pose in poses) {
-            foreach(string zone in zones) {
+            foreach(string input in inputs) {
                 Life l=SetUp(pose,10);
                 for(int i=0;i<349;i++) l.Tick(.1,0,false);
                 Verify(l.Pose==pose,"before busy threshold "+pose);
-                Click(l,zone);
+                Click(l,input);
                 l.Tick(.1,0,false);
-                Verify(l.Pose==pose && l.Bubble.Length>0,"busy threshold after click "+pose+"/"+zone+" -> "+l.Pose);
+                Verify(l.Pose==pose && l.Bubble.Length>0,"busy threshold after click "+pose+"/"+input+" -> "+l.Pose);
             }
             var held=SetUp(pose,10);
             for(int i=0;i<36;i++){
@@ -118,7 +119,10 @@ internal static class TouchProbe {
         }
         Life normal=SetUp("desk",0);
         for(int i=0;i<500;i++) normal.Tick(.1,0,false);
-        Verify(normal.Pose=="read","busy switch without any touch");
+        Verify(normal.Pose=="desk","typing overrode the selected desk pose");
+        normal.Act("auto");
+        for(int i=0;i<1800&&normal.Pose=="desk";i++)normal.Tick(1,0,false);
+        Verify(normal.Pose=="read","automatic reading while busy");
     }
     static void Requests() {
         string[] neutral={
@@ -145,36 +149,24 @@ internal static class TouchProbe {
                 Stable(l,pose,g,r,msg);
                 Verify(!l.Focusing && events==0,"spurious event "+msg);
             }
-            if(pose!="walk") {
-                foreach(string msg in new[]{"不要动","先别走","停一下","停下来","别散步了"}) {
-                    l.ReactToMessage(msg);Stable(l,pose,g,r,msg);
-                }
-                l.Roam=false;
-                foreach(string msg in new[]{"走走","换个地方","散步一会儿","丽，请你换个地方走走吧。"}) {
-                    l.ReactToMessage(msg);Stable(l,pose,g,r,msg);
-                    Verify(events==0,"walk disabled "+msg);
-                }
+            foreach(string msg in new[]{"不要动","先别走","停一下","停下来","别散步了","走走","换个地方","回到原位","回到出发点","散步一会儿","丽，请你换个地方走走吧。"}) {
+                l.ReactToMessage(msg);Stable(l,pose,g,r,msg);
+                Verify(events==0,"retired movement command "+msg);
             }
-        }
-        foreach(string stop in new[]{"先别走","不要动","停下来","停一停","丽，别走了！"}) {
-            Life l=SetUp("walk",0);
-            l.ReactToMessage(stop);
-            Verify(l.Pose=="desk","stop while moving "+stop);
         }
         foreach(var request in new Dictionary<string,string>{
             {"晚安","pillow"},{"我回来啦！","wave"},{"请你给我画只猫","drawing"},{"丽，可以牵手吗？","hand"},
             {"能不能给我画一只小猫呀？","drawing"},{"我想和你喝水","offer"},{"一起喝水吧。","offer"},
             {"给你一个饭团","eat"},{"请你吃饭团","eat"},{"送我一朵花","flowers"},{"丽，转头看看。","aside"},
             {"转一下头","aside"},{"歪一下头","tilt"},{"可以歪歪头吗","tilt"},{"挥挥手","wave"},
-            {"笑一笑","smile"},{"你能不能陪我工作？","read"},{"来这边坐坐","desk"},{"一起散散步吧","walk"},
-            {"麻烦你换个地方走走，好吗？","walk"},{"散步一会儿","walk"},{"丽，陪我学习。","read"}
+            {"笑一笑","smile"},{"你能不能陪我工作？","read"},{"来这边坐坐","desk"},{"丽，陪我学习。","read"}
         }) {
             Life l=SetUp("stand",0);
             l.ReactToMessage(request.Key);
             Verify(l.Pose==request.Value && !l.Focusing,request.Key+" unexpected "+l.Pose);
         }
         foreach(var request in new Dictionary<string,string>{
-            {"回到出发点","home"},{"麻烦你回到原位吧","home"},{"把帽子放下来","down"},
+            {"把帽子放下来","down"},
             {"小丽，放下帽子好吗？","down"},{"戴上帽子","up"},{"请你把帽子戴上","up"}
         }) {
             Life l=SetUp("stand",0);
@@ -198,38 +190,37 @@ internal static class TouchProbe {
             l.ReactToMessage(timer.Value%2==0?"取消专注":"请结束专注。");
             Verify(!l.Focusing,"explicit stop "+timer.Key);
         }
-        Console.WriteLine("Intent checks passed: "+neutral.Length+" passive phrases across 5 poses, 9 timer lengths and positive controls.");
+        Console.WriteLine("Intent checks passed: "+neutral.Length+" passive phrases across "+poses.Length+" poses, 9 timer lengths and positive controls.");
     }
     [STAThread]
     static int Main() {
         Console.OutputEncoding=Encoding.UTF8;
         try {
             foreach(string pose in poses) {
-                foreach(string zone in zones) {
+                foreach(string input in inputs) {
                     Life l=SetUp(pose,10);
-                    Click(l,zone);
-                    // Companion.Service maps a held hand to "hold", while all
-                    // other long presses retain the clicked zone, then repeat.
+                    Click(l,input);
+                    // Check individual completed gestures separated by two intervals.
                     for(int k=0;k<2;k++){
                         l.Tick(k==0?.64:1.78,0,false);
-                        Click(l,zone=="hand"?"hold":zone);
+                        Click(l,input);
                     }
-                    Verify(l.Pose==pose,"long press "+zone);
+                    Verify(l.Pose==pose,"long press "+input);
                 }
                 foreach(int trust in new[]{0,10,30,60,90})
                     foreach(double interval in new[]{.8,1.85,4.25}) Sequence(pose,trust,interval);
                 Chat(pose);
             }
-            foreach(string pose in new[]{"offer","drink","sleep"}) {
+            foreach(string pose in new[]{"offer","drink","sleep","stretch","eat","pillow","wave","smile","flowers","drawing"}) {
                 var l=SetUp(pose,10);
-                foreach(string zone in zones) Click(l,zone);
+                foreach(string input in inputs) Click(l,input);
                 Verify(l.Pose==pose,pose+" temporary pose stability");
             }
             var sleeping=SetUp("desk",10);
             sleeping.Act("nap");
-            foreach(string zone in zones) Click(sleeping,zone);
+            foreach(string input in inputs) Click(sleeping,input);
             Verify(sleeping.Napping,"sleep interrupted");
-            foreach(var pair in new Dictionary<string,string>{{"我回来啦","wave"},{"陪我工作","read"},{"牵牵手","hand"},{"给我画只猫","drawing"},{"换个地方走走","walk"},{"坐下来吧","desk"},{"歪歪头","tilt"}}) {
+            foreach(var pair in new Dictionary<string,string>{{"我回来啦","wave"},{"陪我工作","read"},{"牵牵手","hand"},{"给我画只猫","drawing"},{"坐下来吧","desk"},{"歪歪头","tilt"}}) {
                 Life l=SetUp("stand",0);
                 l.Emotion(ChatWindow.MoodForTest(pair.Key));
                 l.ReactToMessage(pair.Key);
@@ -238,7 +229,7 @@ internal static class TouchProbe {
             }
             Requests();
             BusyBoundary();
-            Console.WriteLine("PASS. Assertions "+checks+", touches "+clicks+", 7-tap sequences "+sequences+", chat turns "+chats);
+            Console.WriteLine("PASS. Assertions "+checks+", touches "+clicks+", 7-stroke sequences "+sequences+", chat turns "+chats);
             return 0;
         } catch(Exception e) { Console.WriteLine("FAILED: "+e.GetType().Name+" "+e.Message);return 1; }
     }

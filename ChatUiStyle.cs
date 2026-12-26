@@ -7,7 +7,6 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 
 internal sealed partial class ChatWindow
@@ -153,6 +152,7 @@ internal sealed partial class ChatWindow
         {"moon", "M21,14 A9,9 0 1 1 10,3 A8,8 0 0 0 21,14 Z"},
         {"sun", "M17,12 A5,5 0 1 1 7,12 A5,5 0 1 1 17,12 M12,1 V4 M12,20 V23 M1,12 H4 M20,12 H23 M4,4 L6,6 M18,18 L20,20 M20,4 L18,6 M4,20 L6,18"},
         {"close", "M5,5 L19,19 M19,5 L5,19"},
+        {"expand", "M14,3 H21 V10 M21,3 L14,10 M10,21 H3 V14 M3,21 L10,14"},
         {"send", "M2,9 L22,2 15,22 11,13 Z M11,13 L22,2"},
         {"edit", "M4,15 L16,3 Q17,2 18,3 L21,6 Q22,7 21,8 L9,20 3,21 Z M14,5 L19,10"},
         {"delete", "M3,6 H21 M6,6 L7,21 H17 L18,6 M9,6 V3 H15 V6 M10,10 V17 M14,10 V17"},
@@ -326,23 +326,12 @@ internal sealed partial class ChatWindow
     {
         if (portrait == null)
         {
-            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("desk.png"))
+            var assembly = Assembly.GetExecutingAssembly();
+            using (var packed = assembly.GetManifestResourceStream("desk.sheet"))
+            using (var original = assembly.GetManifestResourceStream("desk.png"))
             {
-                if (stream != null)
-                {
-                    var image = new BitmapImage();
-                    image.BeginInit();
-                    image.CacheOption = BitmapCacheOption.OnLoad;
-                    image.DecodePixelWidth = 384;
-                    image.StreamSource = stream;
-                    image.EndInit();
-                    int width = image.PixelWidth;
-                    var face = new CroppedBitmap(image, new Int32Rect((int)(width * .236), (int)(width * .012),
-                         (int)(width * .434), (int)(width * .434)));
-                    var copy = new WriteableBitmap(face);
-                    copy.Freeze();
-                    portrait = copy;
-                }
+                if (packed != null) portrait = SheetData.Decode(packed, new Int32Rect[1]);
+                else if (original != null) portrait = SheetData.Portrait(original);
             }
         }
         var bg = new Grid { Width = size, Height = size };

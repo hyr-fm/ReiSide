@@ -1,6 +1,6 @@
 ﻿param(
     [string]$PreviousExe=(Join-Path $PSScriptRoot '..\..\release\凌波丽桌宠.exe'),
-    [string]$InputExe=(Join-Path $PSScriptRoot '..\..\dist-v2.0.1\凌波丽桌宠.exe'),
+    [string]$InputExe=(Join-Path $PSScriptRoot '..\..\dist-v2.0.1\绫波丽桌宠.exe'),
     [string]$Output=(Join-Path $PSScriptRoot '..\..\dist-v2.0.1\散步与日常对照.html'),
     [switch]$Check
 )

@@ -8,9 +8,12 @@ using System.IO;
 using System.Text;
 using System.Collections.Generic;
 using System.Reflection;
-[assembly: AssemblyTitle("凌波丽 · 桌面陪伴")]
-[assembly: AssemblyProduct("凌波丽桌宠")]
-[assembly: AssemblyVersion("2.0.1.0")]
+[assembly: AssemblyTitle(CompanionName.Display + " · 桌面陪伴")]
+[assembly: AssemblyProduct(CompanionName.Display + "桌宠")]
+[assembly: AssemblyVersion("2.1.11.0")]
+#if PLAYTEST
+[assembly: AssemblyInformationalVersion("2.1.11-test")]
+#endif
 internal static class Program
 {
     [STAThread] public static int Main(string[] args)
@@ -32,7 +35,7 @@ internal static class Program
             }
         }catch(Exception ex){
             if(test)File.WriteAllText("test-failed.txt",ex.ToString());
-            else MessageBox.Show("桌宠未能启动或运行。"+Environment.NewLine+ex.Message,"凌波丽");
+            else MessageBox.Show("桌宠未能启动或运行。"+Environment.NewLine+ex.Message,CompanionName.Display);
             return 1;
         }
     }
@@ -46,24 +49,37 @@ internal static class Program
         life.Act("nap");life.Tick(900,0,false);if(!life.Napping)throw new Exception("nap");
         life.Act("wake");life.Act("eat");if(life.Affection<1)throw new Exception("bond");
         result.AppendLine("Life OK");
-        string[] list={"stand","desk","knees","read","sleep","stretch","drink","eat","walk","walk","walk","walk","smile"};
-        var catalog=new RenderTargetBitmap(1320,608,96,96,PixelFormats.Pbgra32);
-        for(int k=0;k<6;k++){
+        string[] list={"stand","desk","knees","read","sleep","stretch","drink","eat","tilt","shy","hand","offer","smile"};
+        const int catalogHeight=672;
+        var catalog=new RenderTargetBitmap(Wardrobe.AppearanceIds.Length*220,catalogHeight,96,96,PixelFormats.Pbgra32);
+        int column=0;
+        foreach(int k in Wardrobe.AppearanceIds){
             var art=new Wardrobe(k);
             Verification.Render(art);
             Gallery.Render(art);
             var sample=new DrawingVisual();
             RenderOptions.SetBitmapScalingMode(sample,BitmapScalingMode.HighQuality);
             using(var ctx=sample.RenderOpen()){
-                var hue=k%2==0?Color.FromRgb(239,244,249):Color.FromRgb(249,249,248);
-                double x=k*220;
-                ctx.DrawRectangle(new SolidColorBrush(hue),null,new Rect(x,0,220,608));
-                var label=new FormattedText((k<4?"0"+(k+1):k==4?"05a":"05b")+"    "+Wardrobe.Names[k],System.Globalization.CultureInfo.CurrentCulture,
-                     FlowDirection.LeftToRight,new Typeface("Microsoft YaHei UI"),15,Brushes.DarkSlateGray,1);
-                ctx.DrawText(label,new Point(x+110-label.Width/2,552));
+                var hue=(column-(column>4?1:0))%2==0?Color.FromRgb(239,244,249):Color.FromRgb(249,249,248);
+                double x=column++*220;
+                ctx.DrawRectangle(new SolidColorBrush(hue),null,new Rect(x,0,220,catalogHeight));
+                // The two hood previews belong to one numbered coat.
+                if(k!=4){
+                    string number=(k<4?column:column-1).ToString("00");
+                    string name=OutfitChoice.ForArt(k).ToString();
+                    if(k==5)name+="（戴上帽子 / 放下帽子）";
+                    var label=new FormattedText(number+"    "+name,System.Globalization.CultureInfo.CurrentCulture,
+                         FlowDirection.LeftToRight,new Typeface("Microsoft YaHei UI"),15,Brushes.DarkSlateGray,1);
+                    ctx.DrawText(label,new Point(x+(k==5?0:110)-label.Width/2,616));
+                }
                 for(int j=0;j<2;j++){
                     var f=art.Still[j];double scale=1.55;
-                    ctx.DrawImage(f.Image,new Rect(x+110-f.Width*scale/2,(j==0?305:525)-f.Height*scale,f.Width*scale,f.Height*scale));
+                    // Reserve separate rows even for the taller seated Q uniform.
+                    double w=f.Width*scale,h=f.Height*scale;
+                    var cell=new Rect(x,j==0?16:332,220,j==0?289:260);
+                    if(w>cell.Width||h>cell.Height)throw new Exception("wardrobe preview overflow "+k+" "+j);
+                    double y=j==0?cell.Bottom-h:cell.Top+(cell.Height-h)/2;
+                    ctx.DrawImage(f.Image,new Rect(x+(cell.Width-w)/2,y,w,h));
                 }
             }
             catalog.Render(sample);
@@ -72,7 +88,7 @@ internal static class Program
             using(var dc=dv.RenderOpen()){
                 dc.DrawRectangle(k%2==0?Brushes.AliceBlue:Brushes.DarkSlateGray,null,new Rect(0,0,1820,235));
                 for(int i=0;i<list.Length;i++){
-                    var a=new Actor{Art=art,Pose=list[i],StepsTaken=i>=8?(i-8)*Stride.Cycle/4:0,Age=.95,Time=2,Blink=i==12?1:0};
+                    var a=new Actor{Art=art,Pose=list[i],Age=.95,Time=2,Blink=i==12?1:0};
                     a.Measure(new Size(140,230));a.Arrange(new Rect(0,0,140,230));a.UpdateLayout();
                     var frame=new RenderTargetBitmap(140,230,96,96,PixelFormats.Pbgra32);
                     frame.Render(a);
@@ -86,8 +102,8 @@ internal static class Program
             using(var file=File.Create("qa"+k+".png"))png.Save(file);
         }
         var card=new PngBitmapEncoder();card.Frames.Add(BitmapFrame.Create(catalog));
-        using(var file=File.Create("五套换装.png"))card.Save(file);
-        result.AppendLine("Stable desk and page turns OK for all six outfits");
+        using(var file=File.Create("衣柜预览.png"))card.Save(file);
+        result.AppendLine("Stable desk and page turns OK for "+Wardrobe.AppearanceIds.Length+" looks");
         var win=new Pet(true);win.Opacity=0;win.Show();win.UpdateLayout();
         Shell.Pass(win,true);Shell.Pass(win,false);
         win.VerifyMenus();result.AppendLine("Menus OK");

@@ -63,6 +63,8 @@ internal static class Shell
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")]
+    private static extern IntPtr GetWindow(IntPtr handle, uint command);
+    [DllImport("user32.dll")]
     private static extern IntPtr GetDesktopWindow();
     [DllImport("user32.dll")]
     private static extern IntPtr GetShellWindow();
@@ -80,6 +82,8 @@ internal static class Shell
     private static extern bool IsZoomed(IntPtr handle);
     [DllImport("user32.dll")]
     private static extern bool GetClientRect(IntPtr handle, out Box bounds);
+    [DllImport("user32.dll")]
+    private static extern bool GetWindowRect(IntPtr handle, out Box bounds);
     [DllImport("user32.dll")]
     private static extern bool ClientToScreen(IntPtr handle, ref Pixels point);
     [DllImport("user32.dll")]
@@ -124,7 +128,24 @@ internal static class Shell
     public static bool LeftDown(){return GetAsyncKeyState(System.Windows.Forms.SystemInformation.MouseButtonsSwapped?2:1)<0;}
     public static bool RightDown(){return GetAsyncKeyState(System.Windows.Forms.SystemInformation.MouseButtonsSwapped?1:2)<0;}
     public static void Raise(Window w){
-        SetWindowPos(Handle(w),IntPtr.Zero,0,0,0,0,0x01|0x02|0x10);
+        SetWindowPos(Handle(w),w.Topmost ? new IntPtr(-1) : IntPtr.Zero,0,0,0,0,0x01|0x02|0x10);
+    }
+
+    public static void KeepAbove(Window w, IntPtr player)
+    {
+        const int Topmost = 0x08;
+        const uint Previous = 3; // GW_HWNDPREV
+        IntPtr h = Handle(w);
+        if ((GetLong(h, GwlExStyle) & Topmost) == 0) { Raise(w); return; }
+        if ((GetLong(player, GwlExStyle) & Topmost) == 0) return;
+        // A player can promote itself after entering fullscreen. Only raise
+        // if it actually overtook the pet. Bound the walk as HWNDs can change.
+        for (int i = 0; i < 64; i++)
+        {
+            h = GetWindow(h, Previous);
+            if (h == IntPtr.Zero) break;
+            if (h == player) { Raise(w); break; }
+        }
     }
 
     public static uint IdleSeconds()
@@ -142,17 +163,47 @@ internal static class Shell
         return monitor != IntPtr.Zero && GetMonitorInfo(monitor, ref info);
     }
 
-    public static bool Fullscreen(Window w)
+    public static uint ForegroundProcess()
     {
-        IntPtr h = Handle(w), fg = GetForegroundWindow();
+        IntPtr h = GetForegroundWindow();
+        uint pid;
+        if (h == IntPtr.Zero || GetWindowThreadProcessId(h, out pid) == 0 || pid == GetCurrentProcessId()) return 0;
+        return pid;
+    }
+
+    public static string ProcessName(uint pid)
+    {
+        // A process can exit or deny access between the two queries.
+        try
+        {
+            using (var process = System.Diagnostics.Process.GetProcessById((int)pid))
+                return process.ProcessName;
+        }
+        catch (ArgumentException) { return null; }
+        catch (InvalidOperationException) { return null; }
+        catch (System.ComponentModel.Win32Exception) { return null; }
+        catch (System.Security.SecurityException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
+    }
+
+    public static IntPtr ExternalForeground()
+    {
+        IntPtr fg = GetForegroundWindow();
+        uint pid;
+        if (fg == IntPtr.Zero || GetWindowThreadProcessId(fg, out pid) == 0 ||
+            pid == GetCurrentProcessId()) return IntPtr.Zero;
+        return fg;
+    }
+
+    public static bool CoversScreen(Window w, IntPtr fg)
+    {
+        IntPtr h = Handle(w);
         if (h == IntPtr.Zero || fg == IntPtr.Zero || fg == h ||
             fg == GetDesktopWindow() || fg == GetShellWindow() || !IsWindowVisible(fg) || IsIconic(fg)) return false;
-        uint pid;
-        if (GetWindowThreadProcessId(fg, out pid) == 0 || pid == GetCurrentProcessId()) return false;
         // With an auto-hidden taskbar a normal maximized editor can fill the work area.
         if (IsZoomed(fg) && (GetLong(fg, GwlStyle) & Caption) == Caption) return false;
         MonitorInfo info;
-        if (!ReadMonitor(MonitorFromWindow(h, Nearest), out info)) return false;
+        if (!ReadMonitor(WindowMonitor(w), out info)) return false;
         Box client;
         if (!GetClientRect(fg, out client)) return false;
         Pixels tl = new Pixels { X = client.Left, Y = client.Top };
@@ -215,7 +266,41 @@ internal static class Shell
         return new Rect(b.Left / scale, b.Top / scale, (b.Right - b.Left) / scale, (b.Bottom - b.Top) / scale);
     }
 
-    public static Rect Here(Window w){return WorkArea(MonitorFromWindow(Handle(w),Nearest),Scale(w));}
+    // The unused headroom above a seated pet can be taller than the pet.
+    // A screen above that transparent margin must not take over its work
+    // area, facing, reminders or fullscreen state.
+    private static IntPtr WindowMonitor(Window w)
+    {
+        var pet=w as Pet;
+        Box window;
+        if(pet==null||!GetWindowRect(Handle(w),out window))return MonitorFromWindow(Handle(w),Nearest);
+        Rect body=pet.Body;
+        double scale=Scale(w);
+        return MonitorFromPoint(new Pixels {
+            X=window.Left+Pixel((body.Left+body.Width/2)*scale),
+            Y=window.Top+Pixel((body.Top+body.Height/2)*scale)
+        },Nearest);
+    }
+    public static Rect Here(Window w){return WorkArea(WindowMonitor(w),Scale(w));}
+    public static Rect WorkAt(Window w,Point point)
+    {
+        double scale=Scale(w);
+        var pixel=new Pixels { X=Pixel(point.X*scale), Y=Pixel(point.Y*scale) };
+        return WorkArea(MonitorFromPoint(pixel,Nearest),scale);
+    }
+    // Use the same native coordinate space for both rectangles, including
+    // negative monitor origins and the moment a drop changes the window DPI.
+    public static double ScreenPosition(Window w)
+    {
+        IntPtr h=Handle(w);
+        Box window;
+        MonitorInfo info;
+        if(h==IntPtr.Zero || !GetWindowRect(h,out window) ||
+            !ReadMonitor(WindowMonitor(w),out info))return .5;
+        Box screen=info.Screen;
+        double width=screen.Right-screen.Left;
+        return width>0?((window.Left+window.Right)*.5-screen.Left)/width:.5;
+    }
     public static Rect Area(Window w)
     {
         Pixels p;
@@ -248,12 +333,13 @@ internal static class Shell
     }
 
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    // Keep profile, single-instance and startup identifiers independent of the display name.
 #if PLAYTEST
-    internal const string AppName = "ReiCompanionPlaytest20";
-    internal const string Edition = "凌波丽 · 2.0.1 试玩";
+    internal const string AppName = "ReiCompanionPlaytest211";
+    internal const string Edition = CompanionName.Display + " · 2.1.11 测试";
 #else
     internal const string AppName = "ReiCompanion";
-    internal const string Edition = "凌波丽 · 桌面陪伴 2.0.1";
+    internal const string Edition = CompanionName.Display + " · 桌面陪伴 2.1.11";
 #endif
     private static string Executable { get { return System.Windows.Forms.Application.ExecutablePath; } }
 
@@ -292,22 +378,35 @@ internal static class Shell
     }
 
     private static readonly object SettingsLock = new object();
-    private static string SettingsFile()
+    internal static string ChatDirectory(string root)
     {
-        string root = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        return Path.Combine(root, AppName, "chat");
+    }
+
+    private static string SettingsFile(string root)
+    {
         return string.IsNullOrEmpty(root) ? null : Path.Combine(root, AppName, "settings.ini");
     }
 
     public static void Save(Dictionary<string,string> data)
     {
-        if (data == null) return;
+        try { SaveTo(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), data); }
+        catch (System.Security.SecurityException) { }
+    }
+
+    internal static void SaveTo(string root, Dictionary<string,string> data)
+    {
+        SaveSettings(SettingsFile(root), data);
+    }
+
+    internal static void SaveSettings(string file, Dictionary<string,string> data)
+    {
+        if (file == null || data == null) return;
         lock (SettingsLock)
         {
             string temp = null;
             try
             {
-                string file = SettingsFile();
-                if (file == null) return;
                 Directory.CreateDirectory(Path.GetDirectoryName(file));
                 temp = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
                 using (StreamWriter output = new StreamWriter(temp, false, new UTF8Encoding(false)))
@@ -339,12 +438,20 @@ internal static class Shell
 
     public static Dictionary<string,string> Load()
     {
+        try { return LoadFrom(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)); }
+        catch (System.Security.SecurityException) { return new Dictionary<string,string>(StringComparer.Ordinal); }
+    }
+
+    internal static Dictionary<string,string> LoadFrom(string root)
+    {
+        return LoadSettings(SettingsFile(root));
+    }
+
+    internal static Dictionary<string,string> LoadSettings(string path)
+    {
         lock (SettingsLock)
         {
             var data = new Dictionary<string,string>(StringComparer.Ordinal);
-            string path;
-            try { path = SettingsFile(); }
-            catch (System.Security.SecurityException) { return data; }
             if (path == null) return data;
             foreach (string file in new [] { path, path + ".bak" })
             {
@@ -360,6 +467,8 @@ internal static class Shell
                         try { data[Uri.UnescapeDataString(line.Substring(0,i))] = Uri.UnescapeDataString(line.Substring(i+1)); }
                         catch (UriFormatException) { }
                     }
+                    // A backup may predate the user's decision to turn L1 off.
+                    if (file != path) data.Remove(AppActivity.Setting);
                     if (data.Count > 0) return data;
                 }
                 catch (IOException) { }

@@ -11,7 +11,8 @@ const log=(d,name)=>{
 const encoded=n=>JSON.parse(fs.readFileSync(path.join(__dirname,label,'encoded',n+'.json'),'utf8'));
 const knit=encoded(2),coat=encoded(4);
 const image=(s,i,pose)=>'data:image/webp;base64,'+s.album[i][pose][5];
-const digest=createHash('sha256').update(fs.readFileSync(path.join(dest,'凌波丽桌宠.exe'))).digest('hex');
+const exe=path.join(dest,'绫波丽桌宠.exe');
+const digest=createHash('sha256').update(fs.readFileSync(fs.existsSync(exe)?exe:path.join(dest,'凌波丽桌宠.exe'))).digest('hex');
 assert.equal(knit.info[1].sha256,digest);
 assert.deepEqual(knit.info,coat.info);
 for(const d of [old,label]){

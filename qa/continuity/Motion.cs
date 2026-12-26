@@ -79,7 +79,7 @@ internal static partial class Probe {
     static void Run(){
         using(var log=new StreamWriter("motion.csv",false,new UTF8Encoding(true))){
             log.WriteLine("look,distance,top,sole,head_width,head_axis,split_rows");
-            for(int id=0;id<6;id++){
+            foreach(int id in Appearances()){
                 Prepare(id);Outline(id,log);Control(id);
             }
         }

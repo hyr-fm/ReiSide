@@ -8,7 +8,7 @@ using System.Windows.Interop;
 internal static partial class Probe {
     const double tick=.032;
     static object route;
-    static double startX,desktopX;
+    static double startX,desktopX,startY=100;
     static void Pulse(double delta=tick){
         Set(pet,"last",-delta);Set(pet,"lastPaint",-99.0);
         Call(pet,"Tick",null,EventArgs.Empty);
@@ -16,7 +16,7 @@ internal static partial class Probe {
         actor.InvalidateVisual();Layout();
         if(!pet.IsVisible)Check(new WindowInteropHelper(pet).Handle==IntPtr.Zero,"unexpected test window");
         else Check(pet.Opacity==0,"test window must be invisible");
-        Check(Math.Abs(pet.Top-100)<.01,"unexpected vertical motion");
+        Check(Math.Abs(pet.Top-startY)<.01,"unexpected vertical motion: "+pet.Top+" at "+pet.Left+" ("+Activity()+")");
         desktopX=Math.Round(pet.Left-startX);
     }
     static void Prepare(int look,bool left){
@@ -27,7 +27,18 @@ internal static partial class Probe {
         Call(life,"Focus",15);
         Call(life,"Act","desk");
         Set(actor,"Pose","desk");Set(actor,"Age",1.0);Set(actor,"Transition",-1);
-        pet.Left=startX=left?410:110;pet.Top=100;
+        startX=pet.IsVisible?(left?412:112):(left?410:110);
+        startY=pet.IsVisible?104:100;
+        if(pet.IsVisible&&!Has(pet,"trail")){
+            // Set the monitor and saved drop position as a real release does.
+            // A raw Left/Top alone leaves the previous fractional anchor intact.
+            Call(pet,"DragTo",new Point(startX,startY),new Point(startX+pet.Width/2,startY+pet.Height/2),true);
+        }else{pet.Left=startX;pet.Top=startY;}
+        if(!Has(pet,"trail")){
+            Call(pet,"CancelReaction");
+            Pulse(0);
+            return;
+        }
         Set(pet,"homeCenter",pet.Left+pet.Width/2);
         Set(pet,"trail",null);
         Pulse(0);
@@ -60,7 +71,26 @@ internal static partial class Probe {
     // FollowTrail call do we take the focus guard down. A real focus timer
     // intentionally directs all automatic landings to reading instead.
     static void FloorRoute(int look,bool left,Action<int> sample){
-        Prepare(look,left);Depart();
+        Prepare(look,left);
+        // Trial 04+: exercise the same floor panels directly, without a route.
+        if(!Has(pet,"trail")){
+            // Keep the real pointer out of gaze range in offscreen frame comparisons.
+            if(!pet.IsVisible)pet.Top=startY=SystemParameters.VirtualScreenTop-pet.Height-200;
+            Call(pet,"Do","stand");
+            for(int i=0;i<25;i++)Pulse();
+            Set(actor,"FaceRight",!left);
+            for(int i=0;i<171;i++){
+                if(i==65)Call(life,"Reply","安心一点了吗？我还在。");
+                if(i==70)Call(life,"Act","knees");
+                if(i==120)Call(life,"Act","stand");
+                Pulse();
+                Check(Math.Abs(pet.Left-startX)<.01,"movement during posture change");
+                sample(i);
+            }
+            Check(Activity()=="stand","did not stand up");
+            return;
+        }
+        Depart();
         if(!baseline)for(int i=0;i<13;i++)Pulse();
         int seed=0;
         while(new Random(seed).Next(10)<8)seed++;

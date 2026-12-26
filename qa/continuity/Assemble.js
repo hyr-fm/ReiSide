@@ -4,8 +4,8 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const {createHash}=require('node:crypto');
 let [label='candidate',baseExe,exe,output]=process.argv.slice(2);
 const dir=path.join(__dirname,label);
-const pathTo=(lab,name='凌波丽桌宠.exe')=>path.join(__dirname,lab,name);
-baseExe=baseExe||pathTo('pristine');exe=exe||pathTo(label);
+const pathTo=(lab,name)=>path.join(__dirname,lab,name);
+baseExe=baseExe||pathTo('pristine','凌波丽桌宠.exe');exe=exe||pathTo(label,'绫波丽桌宠.exe');
 output=output||pathTo(label,'散步与日常对照.html');
 const hashes=[baseExe,exe].map(name=>createHash('sha256').update(fs.readFileSync(name)).digest('hex'));
 const glyphs=[],photos=[],glyphMap=new Map(),photoMap=new Map();

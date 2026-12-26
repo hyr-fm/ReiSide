@@ -9,10 +9,12 @@ using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 
 // Test the shipping executable without calling its entry point or creating a visible window.
 internal static class Compare
 {
+    static int[] appearances={0,1,2,3,4,5};
     const BindingFlags Any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
     static FieldInfo Field(object o, string key) { return o.GetType().GetField(key, Any); }
     static T Get<T>(object o, string key) {
@@ -34,7 +36,7 @@ internal static class Compare
     static string current;
     static int cases, actions, pageChecks, maxDelta, minTop=999, minHead=999, maxLines;
     static long pixels;
-    static string[] modes={"desk","read","stand","walk","pause","nap","knees","turn","pillow","drink","stretch","desk-blink","read-mid","walk-left"};
+    static string[] modes={"desk","read","stand","nap","knees","pillow","drink","stretch","desk-blink","read-mid"};
     static StringBuilder report=new StringBuilder();
     static StreamWriter results;
     static Dictionary<int,DrawingVisual> sheets=new Dictionary<int,DrawingVisual>();
@@ -79,7 +81,6 @@ internal static class Compare
         Require(!pet.IsVisible&&new WindowInteropHelper(pet).Handle==IntPtr.Zero,"unexpected UI");
     }
     static string Act(string mode) {
-        if(mode=="turn"||mode=="pause"||mode=="walk-left")return "walk";
         if(mode=="desk-blink")return "desk";
         if(mode=="read-mid")return "read";
         return mode;
@@ -95,18 +96,14 @@ internal static class Compare
         Set(pet,"blinkAt",mode=="desk-blink"?7.15:11.0);
         Set(actor,"Pose",pose);Set(actor,"Transition",-1);Set(actor,"Age",mode=="read"?7.61:3.45);
         Set(actor,"PageStart",mode=="read-mid"?6.87:double.NegativeInfinity);
-        Set(actor,"Rest",mode=="pause"?"pause":null);Set(actor,"RestAge",1.2);
-        Set(actor,"Turn",mode=="turn"?.73:-1.0);Set(actor,"StepsTaken",mode=="walk-left"?36.0:12.0);
-        Set(actor,"Leftward",mode=="walk-left"||mode=="turn"||mode=="pause");
         Set(actor,"HeartUntil",0.0);Set(actor,"LookX",0.0);Set(actor,"LookY",0.0);
-        Set(actor,"TouchPad",Rect.Empty);
         Call(pet,"Apply",size);
         Paint();
     }
     static Point Locate(byte[] data,int width, string zone) {
         var target=Get<Rect>(actor,"Target");
         // Pick an actual opaque pixel in the requested zone, as near the region's center as possible.
-        double ty=zone=="head"?.10:zone=="cup"?.31:.40;
+        double ty=zone=="head"?.10:zone=="feet"?.84:zone=="cup"?.31:.40;
         Point expected=new Point(target.Left+target.Width*.5,target.Top+target.Height*ty);
         for(int radius=0;radius<Math.Max(target.Width,target.Height);radius++){
             for(int y=-radius;y<=radius;y++)for(int x=-radius;x<=radius;x++){
@@ -115,35 +112,33 @@ internal static class Compare
                 if(px<0||py<0||px>=width||py>=data.Length/(width*4))continue;
                 var p=new Point(px+.5,py+.5);
                 if(!target.Contains(p)||data[(py*width+px)*4+3]<200)continue;
-                if((string)Call(pet,"Zone",p)==zone)return p;
+                return p;
             }
         }
         throw new Exception(current+" no click pixel for "+zone);
     }
-    static void Tap(Point p,string zone) {
-        string via=(string)Call(pet,"PressZone",p,0.0);
-        Require(via==zone,"press zone was "+via);
-        Set(pet,"initial",new Point(pet.Left+p.X,pet.Top+p.Y));
-        Set(pet,"clickZone",via);
+    static void Tap(Point p) {
+        int stamp=Get<int>(life,"BubbleVersion");
         string old=Get<string>(life,"Bubble");
-        Call(pet,"QueueTouch");
-        Require(Get<string>(pet,"pending")==zone&&Get<string>(life,"Bubble")==old,"queue not deferred");
-        double due=Get<double>(pet,"clickDue");
-        Call(pet,"Service",due-.001,true);
-        Require(Get<string>(pet,"pending")==zone&&Get<string>(life,"Bubble")==old,"early reply");
-        Call(pet,"Service",due+.001,true);
-        Require(Get<string>(pet,"pending")==null,"delayed tap not serviced");
+        Call(pet,"BeginPress",p);
+        Require(Get<int>(life,"BubbleVersion")==stamp,"reply before release");
+        Call(pet,"UpdatePress",Get<Point>(pet,"initial"),false);
+        Call(pet,"Service",.30,false); // Independent single on the stopped clock.
+        Require(Get<int>(life,"BubbleVersion")==stamp+1&&Get<string>(life,"Bubble")!=old&&
+            Get<TextBlock>(pet,"message").Text==Get<string>(life,"Bubble"),"single tap did not change the text");
     }
     static void Photo(int id,int size,int row) {
         var img=Render(root);
         int w=img.PixelWidth,h=img.PixelHeight;
-        int x=id*w,y=row*h;
+        int x=Array.IndexOf(appearances,id)*w,y=row*h;
         DrawingContext d=paint[size];
         d.DrawRectangle((row+id)%2==0?Brushes.AliceBlue:new SolidColorBrush(Color.FromRgb(34,47,64)),null,new Rect(x,y,w,h));
         d.DrawImage(img,new Rect(x,y,w,h));
     }
     static void Scene(int id,int size,int index) {
         string mode=modes[index];
+        // Retire the previous WPF composition batch before allocating more render targets.
+        pet.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(()=>{}));
         current=id+" / "+size+" / "+mode;
         Start(mode,size);
         var baseImg=Render(actor);
@@ -165,27 +160,41 @@ internal static class Compare
             pageChecks++;
         }
         Point head=Locate(before,baseImg.PixelWidth,"head");
-        var replies=new HashSet<string>();
+        int first=Get<int>(life,"BubbleVersion");
         int n=(pose=="read"||pose=="drink")?12:11;
         for(int i=0;i<n;i++){
             string tag;
-            if(i<7){tag="tap"+(i+1);Tap(head,"head");}
+            // The first seven presses form one burst on this frozen clock.
+            // The remaining checks start from independent, settled inputs.
+            if(i>=7)Call(pet,"ResetTouches");
+            if(i<7){tag="tap"+(i+1);Tap(head);}
             else if(i==7){tag="menu-pat";Call(pet,"Do","pat");}
-            else if(i==8){tag="shoulder";Call(pet,"Touch","shoulder");}
-            else if(i==9){tag="hand";Call(pet,"Touch","hand");}
             else if(i==10){
-                tag="long-hold";Set(pet,"clickZone","hand");Set(pet,"pressTime",0.0);Set(pet,"pressed",true);
-                try { Call(pet,"Service",.72,true);Require(Get<bool>(pet,"longPress"),"long press ignored"); }
-                finally { Set(pet,"pressed",false);Set(pet,"longPress",false); }
+                tag="long-hold";
+                Call(pet,"BeginPress",Locate(before,baseImg.PixelWidth,"middle"));
+                int stamp=Get<int>(life,"BubbleVersion");
+                Call(pet,"Service",.72,true);
+                Require(Get<bool>(pet,"longPress")&&Get<int>(life,"BubbleVersion")==stamp,"early hold response");
+                Call(pet,"UpdatePress",Get<Point>(pet,"initial"),false);
+                Require(Get<int>(life,"BubbleVersion")==stamp+1,"hold must reply once at release");
             }else{
-                tag=pose=="read"?"book":"cup";
-                Tap(Locate(before,baseImg.PixelWidth,tag),tag);
+                tag=i==8?"middle":i==9?"feet":pose=="read"?"book":"cup";
+                Tap(Locate(before,baseImg.PixelWidth,tag));
             }
             string words=Get<string>(life,"Bubble");
             Require(!string.IsNullOrEmpty(words),"missing reply "+tag);
-            if(i<7)replies.Add(words);
-            if(i==6&&pose!="sleep")Require(words.Contains("我还在")&&replies.Count==7,"tap sequence incomplete");
+            Require(!words.Contains("。"),"unexpected full stop "+words);
+            if(i<7)Require(Get<int>(life,"BubbleVersion")==first+1+i,"missing follow-up line");
             Paint();
+            string expected=pose;
+            if(i==0||i>=8){
+                if(pose=="read")expected="listen";
+                if(pose=="drink")expected="offer";
+                if(pose=="stand")expected=i==10?"hand":"aside";
+            }
+            Require(Get<string>(actor,"Pose")==expected,tag+" unexpected response "+Get<string>(actor,"Pose"));
+            Require(Get<string>(life,"Pose")==pose,tag+" lost the underlying pose");
+            if(expected!=pose){Call(pet,"AdvanceReaction",2.1);Paint();}
             var after=Render(actor);
             int changed=Delta(before,Pixels(after));
             if(changed>0){
@@ -217,7 +226,7 @@ internal static class Compare
         var s=sheets[scale];paint[scale].Close();
         int w=(int)Math.Ceiling(Math.Max(166.0,148*scale/100.0));
         int h=(int)Math.Ceiling(220*scale/100.0+62);
-        var img=new RenderTargetBitmap(w*6,h*6,96,96,PixelFormats.Pbgra32);img.Render(s);
+        var img=new RenderTargetBitmap(w*appearances.Length,h*6,96,96,PixelFormats.Pbgra32);img.Render(s);
         SaveImage(img,"bubble-"+scale+".png");
     }
     static void Overlay() {
@@ -225,16 +234,17 @@ internal static class Compare
         int collisions=0, bodies=0, total=0;
         using(var file=new StreamWriter("overlap.csv",false,new UTF8Encoding(true))) {
             file.WriteLine("outfit,state,scale,age,max_alpha,above_head_pixels,body_pixels,gap");
-            for(int id=0;id<6;id++) {
+            foreach(int id in appearances) {
                 Call(pet,"Outfit",id);
                 foreach(string mode in new[]{"nap","pillow"})foreach(int size in sizes) {
+                    pet.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(()=>{}));
                     current=id+" "+mode+" "+size;
                     int peak=0,affected=0;
                     Start(mode,size);
                     Set(actor,"Age",mode=="nap"?0.0:10.0);
                     Paint();
                     var frame=Render(actor);
-                    Tap(Locate(Pixels(frame),frame.PixelWidth,"head"),"head");
+                    Call(pet,"Tap",false);
                     Paint();
                     actor.Opacity=0;
                     var onlyBubble=Pixels(Render(root));
@@ -278,6 +288,8 @@ internal static class Compare
             var info=new FileInfo(args[0]);
             Log("Input "+info.Name+" | "+info.Length+" bytes | UTC "+info.LastWriteTimeUtc.ToString("s"));
             var a=Assembly.Load(File.ReadAllBytes(args[0]));
+            var keys=a.GetType("Wardrobe").GetField("AppearanceIds");
+            if(keys!=null)appearances=(int[])keys.GetValue(null);
             pet=(Window)Activator.CreateInstance(a.GetType("Pet"),new object[]{true});
             frozen=(Window)Activator.CreateInstance(a.GetType("Options"),new object[]{new Dictionary<string,string>()});
             actor=Get<FrameworkElement>(pet,"actor");root=(FrameworkElement)pet.Content;
@@ -290,7 +302,7 @@ internal static class Compare
             MakeSheet(100);if(!quick)MakeSheet(40);
             using(results=new StreamWriter("pairs.csv",false,new UTF8Encoding(true))){
                 results.WriteLine("costume,scale,state,input,changed_pixels,total_pixels,page_control_pixels,bubble_top,bubble_bottom,actor_top,gap,reply");
-                for(int id=0;id<(quick?1:6);id++){
+                foreach(int id in quick?new[]{0}:appearances){
                     Call(pet,"Outfit",id);
                     Require(Get<int>(Get<object>(actor,"Art"),"Id")==id,"outfit mismatch");
                     foreach(int size in sizes)for(int i=0;i<modes.Length;i++)Scene(id,size,i);

@@ -7,7 +7,7 @@ using System.Windows.Media;
 internal static partial class Probe {
     static void Run(){
         MethodInfo[] gallery={assembly.GetType("Gallery").GetMethod("Render"),assembly.GetType("Verification").GetMethod("Render")};
-        for(int id=0;id<6;id++){
+        foreach(int id in Appearances()){
             object art=Make("Wardrobe",id);
             foreach(var m in gallery)m.Invoke(null,new[]{art});
             Console.WriteLine("Reviewed {0} from {1}",id,assembly.GetName().Version);

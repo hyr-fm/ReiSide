@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$InputExe,
     [Parameter(Mandatory=$true)][ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Label,
-    [ValidateSet('Speech','Experience','Motion','Desktop','Poses','Path','Record','Stop','Migration','Fit','Practice','Range','Seams','Floor')][string]$Test='Speech',
+    [ValidateSet('Speech','Experience','Video','QuickChat','Memory','Motion','Desktop','Display','Edges','Menus','Reminders','Poses','Path','Record','Stop','Migration','Identity','Fit','Practice','Reactions','TapFlow','OutfitSwitch','Facing','Wardrobe','Chibi','Range','Seams','Icons','SingleFile','Floor','AppCategory','VoiceClips')][string]$Test='Speech',
     [switch]$Baseline,
     [string]$PreviousExe
 )
@@ -14,7 +14,14 @@ $run=Join-Path $PSScriptRoot $Label
 [IO.Directory]::CreateDirectory($run) | Out-Null
 $out=Join-Path $run "$Test.exe"
 $extra=@()
-if($Test -in @('Stop','Record','Desktop','Practice','Floor')){$extra+=Join-Path $PSScriptRoot 'Trip.cs'}
+if($Test -eq 'Video'){
+    $meta=Join-Path $env:WINDIR 'System32\WinMetadata'
+    $refs+=@("/reference:$fx\System.Runtime.dll","/reference:$meta\Windows.Foundation.winmd","/reference:$meta\Windows.Media.winmd")
+}
+if($Test -eq 'Memory'){$extra+=Join-Path $PSScriptRoot 'Proactive.cs'}
+if($Test -eq 'Experience'){$extra+=Join-Path $PSScriptRoot 'Rhythm.cs'}
+if($Test -in @('Stop','Record','Desktop','Practice','Reactions','TapFlow','Facing','Wardrobe','Chibi','Floor')){$extra+=Join-Path $PSScriptRoot 'Trip.cs'}
+if($Test -eq 'QuickChat'){$refs+="/reference:$fx\WPF\UIAutomationTypes.dll"}
 & "$fx\csc.exe" /nologo /optimize+ /target:exe /codepage:65001 /platform:x64 @refs "/out:$out" (Join-Path $PSScriptRoot 'Probe.cs') @extra (Join-Path $PSScriptRoot "$Test.cs")
 if ($LASTEXITCODE) {throw "$Test build failed"}
 Push-Location -LiteralPath $run
