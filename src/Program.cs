@@ -10,9 +10,9 @@ using System.Collections.Generic;
 using System.Reflection;
 [assembly: AssemblyTitle(CompanionName.Display + " · 桌面陪伴")]
 [assembly: AssemblyProduct(CompanionName.Display + "桌宠")]
-[assembly: AssemblyVersion("2.1.11.0")]
+[assembly: AssemblyVersion("2.1.12.0")]
 #if PLAYTEST
-[assembly: AssemblyInformationalVersion("2.1.11-test")]
+[assembly: AssemblyInformationalVersion("2.1.12-test")]
 #endif
 internal static class Program
 {

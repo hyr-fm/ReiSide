@@ -236,9 +236,19 @@ internal static partial class Probe {
         Check(Pose(seat)=="read","manual exit was overridden");
         Video(seat,"Ended",241);Video(seat,"Playing",242);
         Check(Pose(seat)=="knees","new video did not rearm");
-        Call(seat,"SetWatching",true);Video(seat,"Ended",243);
+        Call(seat,"SetWatching",false);
+        Video(seat,"Missing",243);Video(seat,"Playing",244);
+        Check(!Read<bool>(seat,"WatchSession"),"dropped sample cancelled dismissal");
+        Video(seat,"Next",245);
+        Check(Read<bool>(seat,"Watching")&&Pose(seat)=="knees"&&Words(seat)=="","quick switch missed after menu exit");
+        Video(seat,"Paused",246);Call(seat,"ReactToMessage","结束陪看");
+        Video(seat,"Paused",600);Video(seat,"Playing",601);
+        Check(!Read<bool>(seat,"WatchSession"),"same video returned after chat exit");
+        Video(seat,"Next",602);
+        Check(Read<bool>(seat,"Watching")&&Pose(seat)=="knees","next video missed after chat exit");
+        Call(seat,"SetWatching",true);Video(seat,"Next",603);Video(seat,"Ended",604);
         Check(Pose(seat)=="knees","manual takeover lost");
-        Console.WriteLine("100 pause/resume cycles, end while paused, dropout, dismissal and manual takeover OK");
+        Console.WriteLine("100 pause/resume cycles, dropout, dismissal, next video without stop, chat exit and manual takeover OK");
 
         var other=Reading(180,210);
         for(int sec=1;sec<=7200;sec++){

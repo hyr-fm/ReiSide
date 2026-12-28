@@ -163,6 +163,12 @@ internal sealed partial class Life
     }
     public void ObserveVideo(VideoSignal signal,double now){
         if(Suspended)return;
+        // An explicit exit belongs to the video that was on screen. A new
+        // item may start without an intervening stop (e.g. the next tab).
+        if(signal==VideoSignal.Next){
+            if(watch==WatchMode.Dismissed)ChangeWatch(WatchMode.Idle);
+            signal=VideoSignal.Playing;
+        }
         // A player may briefly withdraw its session while seeking or buffering.
         if(signal==VideoSignal.Missing&&now-lastVideo<VideoSessions.MissingSeconds)return;
         // A manual watch outlives the player. A confirmed pause or stop can
@@ -239,7 +245,12 @@ internal sealed partial class Life
         Say(ChibiGreeting);
     }
 
-    // Only an explicit menu command or a back-and-forth stroke is a pat.
+    public event Action Patted;
+    void RecordPat(string line){
+        Record("pat");Speak(LocalVoice.Pat,line);
+        if(Patted!=null)Patted();
+    }
+    // A menu command or a back-and-forth stroke advances the pat dialogue.
     internal void Pat(){
         if(Suspended)return;
         if(WatchSession){Tap(false);return;}
@@ -263,7 +274,7 @@ internal sealed partial class Life
         if(trust>=2&&streak==3)line=trust==2?"……这样，好像也不错":trust==3?"今天……也会陪着我吗？":"你在这里，我就很安心";
         if(streak==1&&line!="……好一点了吗？")
             line=VoicedLine(LocalVoice.Pat,"嗯，很轻","……很开心")??line;
-        Say(line);Record("pat");Speak(LocalVoice.Pat,Bubble);
+        Say(line);RecordPat(Bubble);
     }
     public void Act(string a){
         if(Suspended||WatchSession)return;
@@ -388,7 +399,7 @@ internal sealed partial class Life
         if(!Apps.Quiet&&!Working&&idle<120)talkLeft-=dt;
         if(!Apps.Quiet)checkLeft-=dt;
         if(Care!=null&&Care.CarePending&&(showingCard||Apps.Quiet||Working||manualPose||Resting))Care.CancelCare();
-        if(showingCard||temporary!=null||Talking||Bubble.Length>0&&active-lastGesture<8)return;
+        if(ActionInProgress||showingCard||Talking||Bubble.Length>0&&active-lastGesture<8)return;
         // When both are due, a scheduled event gets the first suitable pause.
         // An automatic posture change must not reset the conversation grace period first.
         if(Apps.Quiet||Working||manualPose||usual=="sleep"||active<nextGesture){

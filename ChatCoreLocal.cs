@@ -591,6 +591,15 @@ internal sealed partial class ChatStore
             return Choose("……握手。",LocalVoice.HandSpell,"你的手很暖。");
         if (CareRequest.RequestIs(direct,CareRequest.Patting))
             return Choose("……嗯。","嗯。很轻。","……很开心。");
+        switch (CareRequest.Gesture(direct)) {
+            case "wave": return Choose("嗯。我在这里。","看见我了吗？");
+            case "smile": return Choose("……这样吗？","嗯。也想看你笑一笑。");
+            case "heart": return Choose("……给你。","嗯。接住了？");
+            case "stretch": return Choose("嗯。一起伸个懒腰吧。","你也放松一下肩膀吧。");
+            case "hair": return Choose("嗯。头发有点乱。","……这边翘起来了。");
+            case "pillow": return Choose("枕头很软。","嗯。抱着很安心。");
+            case "aside": return Choose("嗯？那边吗？","……看到了。");
+        }
         if (CareRequest.RequestIs(direct,CareRequest.Protect)) return "……我也会守护的。";
         if (JustListen(t)) return Choose("嗯。我听着。","好。你说。","我在听。慢慢说。");
         if (WantsQuiet(t)) return Choose("嗯。","好。","我在这里。");

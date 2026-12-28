@@ -73,7 +73,7 @@ internal static partial class Probe {
     static void Gestures(){
         Prepare(0,false);
         Set(life,"Record",new Action<string>(e=>{if(e=="pat"||e=="touch")touches++;}));
-        double x=2/VisualTreeHelper.GetDpi(actor).DpiScaleX,y=x;
+        const double x=5,y=5;
         int chats=Read<int>(pet,"openCount");
         foreach(string pose in new[]{"desk","read","knees","stand"}){
             Call(pet,"Do",pose);Paint(0);
@@ -138,7 +138,7 @@ internal static partial class Probe {
         Check(touches==count&&Read<int>(life,"BubbleVersion")==stamp&&message.Text==first&&
             Read<int>(pet,"openCount")==chats,"lost capture committed a gesture");
         Point at=new Point(pet.Left,pet.Top);
-        foreach(Vector jitter in new[]{new Vector(),new Vector(x*.5,y*.5)}){
+        foreach(Vector jitter in new[]{new Vector(),new Vector(2,-2),new Vector(x-1,y-1)}){
             string prior=message.Text;
             Call(pet,"UpdatePress",HeadDown()+jitter,false);Call(pet,"Service",.30,false);
             Check(touches==count&&Read<int>(life,"BubbleVersion")==++stamp&&message.Text!=prior&&
@@ -153,8 +153,8 @@ internal static partial class Probe {
         Check(touches==count&&message.Text==line&&Read<int>(life,"BubbleVersion")==stamp&&
             Read<int>(pet,"openCount")==chats,"double tap touched the pet");
         Point down=HeadDown();
-        Call(pet,"Service",.61,true);Check(touches==count,"early hold");
-        Call(pet,"Service",.63,true);Check(touches==count,"early hold response");
+        Call(pet,"Service",.599,true);Check(touches==count&&!Read<bool>(pet,"longPress"),"early hold");
+        Call(pet,"Service",.600,true);Check(touches==count&&Read<bool>(pet,"longPress"),"hold threshold");
         Call(pet,"Service",2.39,true);Check(touches==count,"early repeat");
         Call(pet,"Service",2.41,true);
         Call(pet,"UpdatePress",down,false);

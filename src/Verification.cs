@@ -24,7 +24,7 @@ internal static class Verification
         CheckChat(log);
         Assert(DialogueText.Format("早。今天也慢慢来。")=="早，今天也慢慢来","no full stops");
         Assert(DialogueText.Format("还在吗？嗯！……。")=="还在吗？嗯！……","keep question and ellipsis");
-        Assert(DialogueText.Format("你说「早安。」。\n版本 2.1.11。")=="你说「早安。」\n版本 2.1.11","preserve quote and version");
+        Assert(DialogueText.Format("你说「早安。」。\n版本 2.1.12。")=="你说「早安。」\n版本 2.1.12","preserve quote and version");
         Assert(DialogueText.Format("示例 `a。b`，数字 3.5。")=="示例 `a。b`，数字 3.5","preserve code");
         Life l=NewLife();
         foreach(string pose in new[]{"desk","stand","knees","read","drink","stretch"}){
@@ -84,6 +84,11 @@ internal static class Verification
         Assert(l.Watching&&l.Bubble=="","resume without greeting");
         l.ObserveVideo(VideoSignal.Ended,13);
         Assert(!l.Watching&&!l.WatchPaused&&l.Pose=="desk"&&l.Bubble=="","end video");
+        l.ObserveVideo(VideoSignal.Playing,14);l.SetWatching(false);
+        l.ObserveVideo(VideoSignal.Paused,15);l.ObserveVideo(VideoSignal.Playing,16);
+        Assert(!l.WatchSession&&l.Pose=="desk","same video stayed dismissed");
+        l.ObserveVideo(VideoSignal.Next,17);
+        Assert(l.Watching&&l.Pose=="knees"&&l.Bubble=="","next video without stop");
         l=NewLife();l.Talk=0;l.SetSession(true,null,0);l.Tick(350,302,false);
         l.SetSession(false,null,350);l.Tick(.3,0,false);
         Assert(l.Bubble==""&&l.Pose=="wave","silent welcome");
@@ -125,7 +130,9 @@ internal static class Verification
         l.Tick(1900,2,false);Assert(l.Pose=="desk","no walk or unsolicited messages during chat");
         foreach(var pair in new Dictionary<string,string>{
             {"我回来啦","wave"},{"一起喝水吧","offer"},{"可以牵手吗","hand"},{"送我一朵花","flowers"},
-            {"请给我画一只猫","drawing"},{"给你一个饭团","eat"},{"牵牵手","hand"},{"陪我工作","read"},{"晚安","pillow"}
+            {"请给我画一只猫","drawing"},{"给你一个饭团","eat"},{"牵牵手","hand"},{"陪我工作","read"},{"晚安","pillow"},
+            {"挥手","wave"},{"挥挥手","wave"},{"微笑","smile"},{"比个心","heart"},{"伸懒腰","stretch"},
+            {"绫波丽，整理一下头发吧","hair"},{"理理头发","hair"},{"抱着枕头","pillow"},{"转头看看","aside"}
         }){
             l.Emotion("calm");l.ReactToMessage(pair.Key);l.Reply("……嗯。");
             Assert(l.Pose==pair.Value,"chat gesture "+pair.Key);
@@ -148,7 +155,8 @@ internal static class Verification
         l.Act("read");
         foreach(string passive in new[]{"我今天去散步了","我想换个地方工作","我刚刚戴上帽子了","他说晚安",
                 "我回来的路上下雨了","为什么要喝水？","我刚才喝水了","我刚才和朋友牵手了","不要牵手",
-                "不要动","我不想坐下来","换个地方走走"}){
+                "不要动","我不想坐下来","换个地方走走","不要挥手","他说要比心","“整理头发”",
+                "刚才伸懒腰了","为什么要微笑","我在抱枕头","不要转头","她让我摸摸头"}){
             bool command=false;l.DeskRequest=delegate(string action){command=true;};
             int generation=l.Generation;
             l.ReactToMessage(passive);

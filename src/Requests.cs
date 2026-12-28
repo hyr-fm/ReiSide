@@ -15,6 +15,18 @@ internal sealed class CareRequest
     internal const string Holding=@"(?:我想|想|和我|跟我|和你|我想和你|想和你|一起)?(?:握住我的手|牵牵手|牵手|牵个手|牵一下手|握握?手|牵我的手|牵着我)";
     internal const string Introduction=@"你是谁|你叫什么(?:名字)?|介绍一下你自己";
     internal const string Protect=@"我也?会(?:保护|守护)你(?:的)?";
+    // Use the same whole-message matches for the offline reply and its pose.
+    internal static string Gesture(string s){
+        if(string.IsNullOrEmpty(s))return null;
+        if(RequestIs(s,@"挥挥?手|挥个手|挥一下手|打个招呼"))return "wave";
+        if(RequestIs(s,@"笑一笑|笑一下|微笑(?:一下)?|笑一个"))return "smile";
+        if(RequestIs(s,@"(?:给我)?比(?:个|一个)?心"))return "heart";
+        if(RequestIs(s,@"伸(?:个|一个)?懒腰"))return "stretch";
+        if(RequestIs(s,@"(?:理理?|整理)(?:一下)?头发|把头发(?:理理|整理一下)"))return "hair";
+        if(RequestIs(s,@"抱(?:着|起|个)?枕头"))return "pillow";
+        if(RequestIs(s,@"转(?:一下|个)?头(?:看看|看一看|看一下|一下)?|看看旁边|看向旁边"))return "aside";
+        return null;
+    }
     internal static bool Calling(string message){
         if(string.IsNullOrWhiteSpace(message)||message.Length>42)return false;
         string s=Regex.Replace(message,@"[\s，、,]+","").TrimEnd('。','.','?','？','!','！','~','～','…');
@@ -165,9 +177,10 @@ internal sealed partial class Life
         else if(RequestIs(s,CareRequest.Returned)){Play("wave",5);Speak(LocalVoice.Welcome,reply);}
         else if(RequestIs(s,@"好久不见了?|我来了"))Play("wave",5);
         else if(RequestIs(s,CareRequest.TiltPattern))Play("tilt",4);
-        else if(RequestIs(s,@"转(?:一下|个)?头(?:看看|看一看|看一下|一下)?|看看旁边|看向旁边"))Play("aside",4);
-        else if(RequestIs(s,CareRequest.Patting)){Record("pat");Speak(LocalVoice.Pat,reply);}
-        else if(RequestIs(s,@"挥挥手|挥个手|打个招呼"))Play("wave",4);
-        else if(RequestIs(s,@"笑一笑|笑一下|微笑一下"))Play("smile",4);
+        else if(RequestIs(s,CareRequest.Patting))RecordPat(reply);
+        else{
+            string pose=CareRequest.Gesture(s);
+            if(pose!=null)Play(pose,pose=="pillow"?20:pose=="stretch"?5:4);
+        }
     }
 }

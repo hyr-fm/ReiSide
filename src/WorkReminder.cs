@@ -149,7 +149,9 @@ internal sealed partial class Life
     bool PlayReminderGesture()
     {
         if (temporary == null) gesture = null;
-        if (gesture == null && !watchFeedback)
+        // The card is already visible. Let an explicit action or a touch
+        // finish first. An answered or folded card clears NeedsGesture.
+        if (!ActionInProgress && !watchFeedback)
         {
             gesture = WaterReminder.NeedsGesture ? WaterReminder :
                 RestReminder.NeedsGesture ? RestReminder : null;

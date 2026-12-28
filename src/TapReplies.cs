@@ -103,6 +103,7 @@ internal sealed partial class Life
             case "read":gesture="listen";record="book";break;
             case "drink":gesture="offer";record="drink";break;
             case "aside":key="look";break;
+            case "heart":key="smile";break;
         }
         string cue=held?LocalVoice.Hand:LocalVoice.Tap;
         bool voiced=allowVoice&&!WatchSession&&(!held||key=="hold")&&key!="sleep";

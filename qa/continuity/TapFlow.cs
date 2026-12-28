@@ -183,6 +183,36 @@ internal static partial class Probe
         Pulse();
         Check(Read<string>(pet,"eyePose")==null&&Activity()=="desk","press delayed eye reopening");
     }
+    // The same hold must work after dismissal, yield to a new item and
+    // stay seated during pause. Exercise the real release and paint paths.
+    static void HoldAcrossVideos(int id){
+        Init();Prepare(id,false);
+        Call(life,"Focus",0);Call(pet,"Do","stand");
+        Video(life,"Playing",1);
+        Frames(31);
+        Call(life,"SetWatching",false);
+        Video(life,"Paused",2);Video(life,"Playing",3);
+        Frames(31);
+        Check(Activity()=="stand","same video undid dismissal");
+        Action<string> hold=expected=>{
+            Call(pet,"BeginPress",SelectPixel(.45));
+            Set(pet,"pressTime",-.60);
+            Call(pet,"UpdatePress",Read<Point>(pet,"initial")+new Vector(3,0),false);
+            Frames(16);
+            Check(Activity()==expected,"hold across videos "+id+" expected "+expected+" got "+Activity());
+        };
+        hold("hand");
+        Video(life,"Next",4);
+        Frames(31);
+        Check(Activity()=="knees"&&Read<double>(actor,"HeartUntil")==0,"stale hand on next video");
+        Video(life,"Paused",5);
+        hold("knees");
+        Video(life,"Ended",6);
+        Frames(31);
+        hold("hand");
+        pet.Close();
+        frozen.Close();
+    }
     static void WatchSwitch(int id,bool manual){
         Init();Prepare(id,false);
         Call(life,"Focus",0);Call(pet,"Do","stand");
@@ -551,6 +581,123 @@ internal static partial class Probe
         }
         Save(Render(board,width,height,1.5),"tap-lines.png");
     }
+    // Unlike the direct Tap tests, keep the actual physical press, release,
+    // double-click grace period and slowest part of the posture change.
+    static void Frames(int count){for(int i=0;i<count;i++)Pulse();}
+    static void HoldStill(){
+        int before=Read<int>(life,"BubbleVersion");
+        var position=new Point(pet.Left,pet.Top);
+        Call(pet,"BeginPress",SelectPixel(.4));
+        var down=Read<Point>(pet,"initial");
+        Call(pet,"UpdatePress",down+new Vector(2,-2),true);
+        Call(pet,"Service",.704,true);
+        Set(pet,"pressedFrames",.704);
+        Call(pet,"ApplyPassThrough");
+        Check(!Read<bool>(pet,"drag")&&pet.Cursor==System.Windows.Input.Cursors.Hand&&
+              Read<int>(life,"BubbleVersion")==before,"hold looked like a drag or replied early");
+        Call(pet,"UpdatePress",down+new Vector(-4,3),false);
+        FlushShortcut();
+        Check(Read<int>(life,"BubbleVersion")==before+1&&new Point(pet.Left,pet.Top)==position,
+              "jitter cancelled the hold or moved the pet");
+    }
+    static void ExpectFeedback(string expected,string after){
+        int version=Read<int>(life,"BubbleVersion"),enters=0,visible=0;
+        bool wasVisible=false;
+        var art=Read<object>(actor,"Art");
+        var expectedFrame=Call(art,"React",expected=="hand"?7:expected=="offer"?6:expected=="hair"?4:10);
+        double top=0;
+        for(int i=0;i<88;i++){
+            Pulse();
+            if(i==0)top=TextTop();
+            Check(Math.Abs(TextTop()-top)<.01&&message.Text!=""&&Read<int>(life,"BubbleVersion")==version,
+                  "delayed, repeated or shifted caption "+expected);
+            bool shown=Activity()==expected&&Call(actor,"Drawing",0)==expectedFrame;
+            if(shown){
+                if(!wasVisible)enters++;
+                if(expected=="hand")Check(Read<double>(actor,"HeartUntil")>Read<double>(actor,"Time"),"missing hearts");
+                visible++;
+            }
+            wasVisible=shown;
+        }
+        Check(enters==1&&visible>=36&&Activity()==after&&Read<double>(actor,"HeartUntil")==0,
+              expected+" showed "+visible+" frames in "+enters+" runs, returned to "+Activity());
+    }
+    static void OverlappingActions(int id){
+        Init();Prepare(id,false);
+        Set(pet,"blinkAt",1000.0);
+        Call(pet,"Do","stand");Frames(26);
+        Release(SelectPixel(.4));Frames(12);
+        Check(Activity()=="aside","missing initial glance");
+        HoldStill();ExpectFeedback("hand","stand");
+        Call(pet,"Do","pat");Frames(8);
+        Check(Activity()=="hair","missing initial pat");
+        HoldStill();ExpectFeedback("hand","stand");
+        Call(pet,"Do","desk");Frames(26);Call(pet,"Do","stand");Frames(3);
+        Release(SelectPixel(.4));FlushShortcut();Frames(24);
+        Check(Activity()=="stand","unrequested turn after rising");
+        Release(SelectPixel(.4));FlushShortcut();Frames(20);
+        Check(Activity()=="aside","tap after rising did not turn");
+        foreach(string from in new[]{"desk","knees"}){
+            Call(pet,"Do",from);Frames(26);
+            Call(pet,"Do","stand");Frames(3);
+            Check(Activity()=="rise","not rising from "+from);
+            HoldStill();ExpectFeedback("hand","stand");
+        }
+        foreach(string target in new[]{"read","drink"}){
+            Call(pet,"Do","stand");Frames(26);
+            Call(pet,"Do",target);Frames(3);
+            Check(Activity()=="seat","not sitting down for "+target);
+            Release(SelectPixel(.4),Expect.Pending);Frames(6);FlushShortcut();
+            ExpectFeedback(target=="read"?"listen":"offer",target);
+        }
+        // A true single may take longer to resolve than the final sip.
+        Call(pet,"Do","read");Frames(26);Call(pet,"Do","drink");Frames(26);
+        Set(life,"actionLeft",.08);
+        double focus=Read<double>(life,"FocusLeft");
+        Release(SelectPixel(.4),Expect.Pending);Frames(6);
+        Check(Activity()=="drink"&&Read<double>(life,"FocusLeft")<focus-.18,"cup expired or focus timer froze");
+        FlushShortcut();ExpectFeedback("offer","read");
+        Call(pet,"Do","stand");Frames(26);
+        // Both pat paths must show the hair artwork. Seated pats keep the book.
+        Call(pet,"Do","pat");ExpectFeedback("hair","stand");
+        foreach(string pose in new[]{"stand","read","knees","desk"}){
+            Call(pet,"Do",pose);Frames(26);
+            Rect r=Read<Rect>(actor,"Target");
+            double now=Read<double>(pet,"nextStroke")+1;
+            int version=Read<int>(life,"BubbleVersion");
+            foreach(int dx in new[]{-10,0,10,0,-10})
+                Call(pet,"TrackStroke",new Point(pet.Left+r.Left+.47*r.Width+dx,pet.Top+r.Top+.1*r.Height),now+=.04);
+            Check(Read<int>(life,"BubbleVersion")==version+1,"stroke did not respond "+pose);
+            if(pose=="stand"){ExpectFeedback("hair","stand");continue;}
+            double blink=0;
+            for(int f=0;f<31;f++){
+                Pulse();blink=Math.Max(blink,Read<double>(actor,"Blink"));
+                Check(Activity()==pose,"pat changed "+pose);
+            }
+            Check(blink>.9,"no pat blink "+pose);
+        }
+        // Later input must invalidate any as-yet unseen response.
+        foreach(string interrupt in new[]{"text","watch","nap","drag"}){
+            Call(pet,"Do","desk");Frames(26);Call(pet,"Do","stand");Pulse();
+            HoldStill();
+            if(interrupt=="watch")Call(life,"SetWatching",true);
+            if(interrupt=="nap")Call(pet,"Do","nap");
+            if(interrupt=="text")Call(life,"Reply","新的消息");
+            if(interrupt=="drag"){
+                Call(pet,"BeginPress",SelectPixel(.4));
+                var from=Read<Point>(pet,"initial");
+                Call(pet,"UpdatePress",from+new Vector(12,0),true);
+                Call(pet,"UpdatePress",from,false);
+            }
+            for(int i=0;i<93;i++){
+                Pulse();
+                Check(Activity()!="hand"&&Read<double>(actor,"HeartUntil")==0,"stale hold after "+interrupt);
+            }
+            if(interrupt=="watch")Call(life,"SetWatching",false);
+        }
+        Check(Read<int>(pet,"openCount")==0,"overlapping actions opened chat");
+        pet.Close();frozen.Close();
+    }
     static void Run(){
         foreach(int id in baseline?new[]{0,23}:Appearances()){
             foreach(string pose in new[]{"desk","stand","knees","read"}){
@@ -569,7 +716,11 @@ internal static partial class Probe
             }
             DoubleAndDrag(id);
         }
-        if(!baseline){CheckClickTiming();CheckRounds();CaptureWatch();}
+        if(!baseline){
+            foreach(int id in Appearances()){OverlappingActions(id);HoldAcrossVideos(id);}
+            Console.WriteLine("All appearances: jitter, turn then hold, rise, sitting, final sip, hair, seated pats and cancellation OK");
+            CheckClickTiming();CheckRounds();CaptureWatch();
+        }
         Console.WriteLine("Same spot: {0} taps, {1} caption changes, {2} pairs followed by a drag",sameSpotTaps,sameSpotLines,pairs);
         Console.WriteLine("Shortcut: {0} isolated doubles opened once, {1} longer runs stayed closed",confirmedDoubles,shortRuns);
         Console.WriteLine("Replies on confirmation: {0}/{1}. Silent pending clicks: {2}. Same-frame releases: {3}",instant,releases,reserved,noFrame);

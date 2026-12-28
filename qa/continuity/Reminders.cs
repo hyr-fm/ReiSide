@@ -426,6 +426,24 @@ internal static partial class Probe
             Advance(0);
             Check(!cards.IsVisible && Pose() != "offer" && Pose() != "stretch", "disable while playing");
             Console.WriteLine("Independent completion, both snoozes, no catch-up bursts, gesture cancellation OK");
+
+            Begin(2, 1);
+            Advance(59.98);
+            Call(life, "Act", "eat");
+            Advance(.04);
+            Check(Open(water) && Pose() == "eat", "water displaced the rice ball before its first frame");
+            Advance(7);
+            Check(Open(water) && Pose() == "offer", "water did not follow the meal");
+            Click("喝水，好的");
+            Begin(1, 2);
+            Advance(59.98);
+            Call(life, "ReactToMessage", "牵手");
+            Advance(.04);
+            Check(Open(rest) && Pose() == "hand", "rest displaced a hand hold");
+            Click("休息，好的");
+            Advance(7);
+            Check(!Pending(rest) && Pose()=="desk", "answered reminder replayed after the hold");
+            Console.WriteLine("Cards on time, gestures after interactions, no replay after dismissal OK");
             Replies();
 
             Begin(1, 1);

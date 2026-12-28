@@ -153,6 +153,12 @@ internal static partial class Probe {
         Call(pet,"Populate");MenuItem("结束陪看").PerformClick();
         Video(life,"Playing",5);AwaitPose("read");
         Check(!ClickThrough()&&WatchCaption()!="","explicit exit lost on resume");
+        Video(life,"Next",5.5);AwaitPose("knees");
+        Call(pet,"PopulateTray");
+        var switched=Read<Forms.ContextMenuStrip>(pet,"trayPopup").Items["watch"];
+        Check(switched!=null&&switched.Text.Contains("结束陪看")&&!ClickThrough(),"next video did not restore tray action");
+        switched.PerformClick();Video(life,"Playing",5.75);AwaitPose("read");
+        Check(!Read<bool>(life,"WatchSession"),"tray dismissal did not stick");
         Video(life,"Ended",6);Video(life,"Playing",7);AwaitPose("knees");
         Check(!ClickThrough(),"new player forced click-through");
         Video(life,"Ended",8);AwaitPose("read");Call(pet,"Populate");
@@ -211,14 +217,14 @@ internal static partial class Probe {
         Prepare(0,false);
         int cases=0,chats=Read<int>(pet,"openCount");
         double dpi=VisualTreeHelper.GetDpi(pet).DpiScaleX;
-        const int limit=2; // device pixels, independent of display scale
+        int limit=(int)Math.Ceiling(5*dpi-1e-6); // 5 logical pixels
         // A fractional requested Left can put the actual HWND on either side of
         // that coordinate. Replay a release from a physical pixel on the head.
         foreach(var screen in Forms.Screen.AllScreens){
             var area=screen.WorkingArea;
             foreach(double fraction in new[]{-.4,-.2,0,.2,.4,.5})
             foreach(int sign in new[]{-1,1})
-            foreach(int distance in new[]{0,limit-1,limit,limit+1,limit+20}){
+            foreach(int distance in new[]{0,1,2,limit-1,limit,limit+1,limit+20}){
                 pet.Left=(area.Left+area.Width*.3+fraction)/dpi;
                 pet.Top=(area.Top+area.Height*.2)/dpi;
                 pet.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(()=>{}));
@@ -300,6 +306,7 @@ internal static partial class Probe {
         Set(life,"Record",new Action<string>(e=>calls++));
         try{
             var toPixels=PresentationSource.FromVisual(actor).CompositionTarget.TransformToDevice;
+            int limit=(int)Math.Ceiling(5*toPixels.M11-1e-6);
             var head=Read<Rect>(actor,"Target");
             Point hit=toPixels.Transform(new Point(head.Left+head.Width*.5,head.Top+head.Height*.08));
             int x=(int)Math.Round(hit.X),y=(int)Math.Round(hit.Y);
@@ -307,7 +314,7 @@ internal static partial class Probe {
             foreach(bool hold in new[]{false,true})
             foreach(bool back in new[]{false,true})
             foreach(bool vertical in new[]{false,true})
-            foreach(int distance in new[]{-2,2,-Math.Max(x,y)-16,30}){
+            foreach(int distance in new[]{-limit,limit,-Math.Max(x,y)-16,30}){
                 pet.Left=450;pet.Top=400;
                 pet.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(()=>{}));
                 PointerMessage(button,x,y);

@@ -239,6 +239,7 @@ internal sealed class Actor : FrameworkElement
         if(Transition>=0) { f=(FloorSeat?Art.Floor:Art.Sit)[Transition]; pose=-1; }
         else if(Pose=="aside"){f=Art.Aside(GestureRemaining<.42?4-GestureRemaining*3.2:Age);pose=-1;}
         else if(Pose=="desk")f=Art.Still[1];
+        else if(Pose=="heart")f=Art.React(2); // Q makes a heart with both hands.
         else if(Pose=="pillow")f=Art.Id==Wardrobe.Chibi?Art.ChibiPillow(Age):Wardrobe.Pillow(Age);
         else if(feeling>=0){
             if(Pose=="listen"&&(Age<.22||GestureRemaining<.18))f=Art.Still[3];
@@ -252,14 +253,15 @@ internal sealed class Actor : FrameworkElement
         else { if(pose<0)pose=Previous; f=Art.Still[pose]; }
         return f;
     }
-    internal const double TallestPose=205;
+    internal const double TallestPose=205,HandHeight=194;
     internal double SpeechClearance {
         get {
             // Heights above the floor, excluding the window's 3-DIP inset.
             // Include the entire action, not the bob of a single frame.
             if(Pose=="stretch")return TallestPose;
             if(GestureHeight>0)return GestureHeight;
-            if(Pose=="hand"&&Time<HeartUntil)return 194;
+            if(Pose=="hand"&&Time<HeartUntil)return HandHeight;
+            if(Pose=="heart")return 184;
             if(Transition>=0||Pose=="aside")return 180;
             if(Art.Id==Wardrobe.Chibi){
                 if(Pose=="pillow")return Wardrobe.ChibiRestHeight+21;
@@ -324,7 +326,7 @@ internal sealed class Actor : FrameworkElement
             else Eyes.Draw(dc,Art.Id,pose,f,dest,Blink,mirror?-LookX:LookX,LookY,pat);
             if(pose==3) BookPage.Draw(dc,Art.Id,f.Source,dest,PageTime);
         }
-        if(pat){
+        if(pat||Pose=="heart"&&Transition<0){
             for(int i=0;i<3;i++){
                 double a=(Age+i*.5)%1.5/1.5;
                 dc.PushOpacity(Math.Sin(a*Math.PI)*.85);

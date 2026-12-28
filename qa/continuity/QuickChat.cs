@@ -535,7 +535,22 @@ internal static partial class Probe
             Open("quick");
             send("我回来了","欢迎回来");
             send("她说我回来了",null);
+            // Sending while the previous touch overlay is active used to
+            // remove the *new* hearts as the old glance was dismissed.
+            var body=Read<FrameworkElement>(pet,"actor");
+            Set(pet,"checkScreen",double.MaxValue);
+            Action step=()=>{
+                Set(pet,"last",Read<Stopwatch>(pet,"elapsed").Elapsed.TotalSeconds-.04);
+                Call(pet,"Tick",null,EventArgs.Empty);
+            };
+            Call(pet,"Do","stand");
+            for(int i=0;i<22;i++)step();
+            Call(pet,"Tap",false);step();
+            Check(Read<string>(body,"Pose")=="aside","missing glance before chat");
             send("牵手","牵手");
+            step();
+            Check(Read<string>(body,"Pose")=="hand"&&Read<double>(body,"HeartUntil")>Read<double>(body,"Time"),
+                "previous glance stole hand or hearts");
             Click("展开完整聊天");
             send("送你一份礼物","收礼");
             send("今天不要说晚安",null);

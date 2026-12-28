@@ -77,7 +77,7 @@ internal sealed partial class Pet : Window
             if(!testing){
                 InitializeDisplay();
                 session=new DesktopSession(this,SessionChanged);
-                video=new VideoSessions();
+                video=new VideoSessions(Flag(VideoSessions.Setting));
             }
         };
         Loaded+=delegate{
@@ -116,7 +116,7 @@ internal sealed partial class Pet : Window
         bool pass=PassThrough&&!Shell.Alt()&&!pressed&&!rightPressed;
         if(actor.CanTouch==pass){actor.CanTouch=!pass;actor.InvalidateVisual();}
         Shell.Pass(this,pass);
-        if(!pass && !pressed)Cursor=Cursors.Hand;else Cursor=pressed?Cursors.SizeAll:Cursors.Arrow;
+        Cursor=drag?Cursors.SizeAll:pass?Cursors.Arrow:Cursors.Hand;
     }
     int Number(string key,int fallback,int min,int max){
         int n;return int.TryParse(Get(key,""),out n)?Math.Max(min,Math.Min(max,n)):fallback;
@@ -174,6 +174,10 @@ internal sealed partial class Pet : Window
             if(dialog.ShowDialog()==true){
                 foreach(string k in new[]{"scale","opacity","pass","top","full","hideShortcut","talk","remindWhileWatching",
                     AppActivity.Setting,LocalVoice.Setting,LocalVoice.Startup,LocalVoice.OnExit,LocalVoice.Pace})cfg[k]=d[k];
+                if(d.ContainsKey(VideoSessions.Setting)){
+                    cfg[VideoSessions.Setting]=d[VideoSessions.Setting];
+                    if(video!=null)video.Configure(Flag(VideoSessions.Setting));
+                }
                 ApplyWardrobe(d);
                 MousePreferenceChanged();
                 life.Remind=d["remind"]=="1";
@@ -197,11 +201,7 @@ internal sealed partial class Pet : Window
     }
     void Do(string a){
         CancelClicks();
-        if(a=="pat"){
-            Pat();
-            if(reactionPose==null)Acknowledge("rest");
-            return;
-        }
+        if(a=="pat"){Pat();return;}
         CancelReaction();ResetTouches();
         if(life.Napping && a!="nap" && a!="wake")life.Act("wake");
         until=0;life.Act(a);Dirty();
@@ -258,13 +258,17 @@ internal sealed partial class Pet : Window
         }
         bool pause=hidden||menuOpen||dialog!=null||pressed;
         bool videoChecked=false;
-        if(video!=null&&!menuOpen&&dialog==null&&!pressed&&!rightPressed&&!leaving){
+        // Settings pause timers and input, but playback can start or stop
+        // during the modal dialog's dispatcher loop.
+        if(video!=null&&!menuOpen&&!pressed&&!rightPressed&&!leaving){
             var signal=video.Poll(now);
             if(signal.HasValue){life.ObserveVideo(signal.Value,now);videoChecked=true;}
         }
         UpdateVoice(now,videoChecked);
         Service(now,pause);
-        life.HoldAction=reactionPose!=null;
+        ContinueSeatTouch();
+        life.WaitingForTap=chatClicks.FirstPending;
+        life.HoldAction=reactionPose!=null||seatTouch!=null;
         life.Talking=chat!=null&&chat.IsVisible;
         life.TickDesktop(dt,Shell.IdleSeconds(),pause,fullscreen);
         DisplayReminders();
@@ -280,6 +284,9 @@ internal sealed partial class Pet : Window
         AdvanceReaction(pause?0:dt);
         string a=reactionPose??life.Pose;
         bool changed=seen!=life.Generation||lastReaction!=reactionVersion;
+        // A watch transition may start behind Settings. Finish the seat
+        // movement without advancing other interactions or reminder clocks.
+        bool animate=!pause||dialog!=null&&actor.FloorSeat&&actor.Transition>=0;
         if(actor.Pose!=a||changed){
             bool feedback=lastReaction!=reactionVersion;
             lastReaction=reactionVersion;
@@ -296,9 +303,9 @@ internal sealed partial class Pet : Window
             actor.Pose=a;
             seen=life.Generation;
             FaceInward();
-        }else if(!pause)actor.Age+=Math.Min(dt,.16);
+        }else if(animate)actor.Age+=Math.Min(dt,.16);
         if(reactionPose!=null)ReactionFrame();
-        else if(actor.Transition>=0&&!pause){
+        else if(actor.Transition>=0&&animate){
             // Keep the same total time as the four-panel stool transition.
             int f=(int)(actor.Age*actor.SeatRate);
             actor.Transition=f>=actor.SeatStages?-1:actor.Rising?actor.SeatStages-1-f:f;
@@ -310,7 +317,7 @@ internal sealed partial class Pet : Window
         actor.Blink=Math.Max(DeskLids.Blink(blink),TouchBlink());
         bool deskChange=actor.FixedDesk&&actor.PaintedLids!=actor.LidAmount;
         bool fast=reactionPose!=null||changed||deskChange||actor.Age<.7||phase<actor.HeartUntil||actor.Blink>0||oldBlink>0||
-            actor.Transition>=0||a=="read"&&actor.PageTime<BookPage.Seconds+.06;
+            actor.Transition>=0||a=="heart"||a=="read"&&actor.PageTime<BookPage.Seconds+.06;
         if(!fast&&now-lastPaint<.083)return;
         lastPaint=now;
         if(!pause){
@@ -341,7 +348,7 @@ internal sealed partial class Pet : Window
             return;
         }
         double dpi=VisualTreeHelper.GetDpi(this).DpiScaleY;
-        double room=actor.SpeechClearance;
+        double room=seatTouch=="hand"?Actor.HandHeight:actor.SpeechClearance;
         bool start=bubble.Visibility!=Visibility.Visible||message.Text!=text||
             speechZoom!=actor.Zoom||speechDpi!=dpi;
         if(start){
@@ -443,7 +450,7 @@ internal sealed partial class Pet : Window
         var item=Item(menu,life.WatchPaused?"结束陪看  ·  视频已暂停":end?"结束陪看":"陪我看会儿",
             ()=>life.SetWatching(!end),life.Watching);
         item.Name="watch";
-        item.ToolTipText=end?"恢复平时的陪伴设置":"抱膝坐下，沿用当前的鼠标穿透设置。可从托盘结束陪看。";
+        item.ToolTipText=end?"结束本次陪看，识别到新视频时会再次自动陪看。":"抱膝坐下，沿用当前的鼠标穿透设置。可从托盘结束陪看。";
     }
     void EndFocus(Forms.ToolStripItemCollection menu){
         Item(menu,"结束专注",()=>{until=0;life.Focus(0);Dirty();}).Name="endFocus";

@@ -168,6 +168,11 @@ internal class Options : Window
         rest.TextChanged += ClearError;
         water.TextChanged += ClearError;
 
+#if MEDIA_SESSIONS
+        var video=Section(body);
+        video.Children.Add(Switch(VideoSessions.Setting,"增强视频识别",true));
+        video.Children.Add(Text("帮助识别浏览器和网盘中的视频。只在本机核对播放会话、时长、进度、解码活动和屏幕常亮请求，不读取标题、画面或声音。关闭后只识别系统标为视频的播放。",Muted,12));
+#endif
         var apps=Section(body);
         apps.Children.Add(Switch(AppActivity.Setting,"识别前台应用类别（L1）",true));
         apps.Children.Add(Text("默认关闭，保存后生效。办公时安静读书，游戏时淡化。",Ink,13));

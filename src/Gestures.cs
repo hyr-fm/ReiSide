@@ -84,8 +84,8 @@ internal sealed class QuickChatClicks
 
 internal sealed partial class Pet
 {
-    const double HoldTime=.62;
-    const double DragPixels=2;
+    const double HoldTime=.60;
+    const double DragDistance=5; // WPF logical pixels, independent of pet zoom
     Point? downHit,release;
     double pointerDpi=1,pressedFrames;
 
@@ -188,8 +188,10 @@ internal sealed partial class Pet
 
     void CheckDrag(Vector delta){
         if(drag)return;
-        // Allow one physical pixel of switch jitter, independent of scaling.
-        if(Math.Max(Math.Abs(delta.X),Math.Abs(delta.Y))*pointerDpi+1e-6<DragPixels)return;
+        // Both the native hook and the polling path supply logical coordinates.
+        // Ignore switch jitter. Once outside this box, even returning to the
+        // exact starting point must remain a drag.
+        if(Math.Max(Math.Abs(delta.X),Math.Abs(delta.Y))+1e-6<DragDistance)return;
         drag=true;
         CancelPressFeedback();
     }

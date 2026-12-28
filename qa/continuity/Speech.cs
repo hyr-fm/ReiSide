@@ -11,7 +11,11 @@ internal static partial class Probe {
     static StreamWriter log;
     static Rect Box(FrameworkElement element){return element.TransformToAncestor(root).TransformBounds(new Rect(element.RenderSize));}
     static void State(string pose,int size){
-        Call(life,"ResetBond");Call(life,"Act","auto");Call(life,"Act",pose);
+        Call(life,"ResetBond");Call(life,"Act","auto");
+        if(pose=="hand"||pose=="heart")Call(life,"ReactToMessage",pose=="hand"?"牵手":"比心");
+        else Call(life,"Act",pose);
+        Check(Read<string>(life,"Pose")== (pose=="nap"?"sleep":pose),"speech fixture missed "+pose);
+        Set(actor,"HeartUntil",pose=="hand"?1.55:0.0);
         Call(life,"ClearBubble");Set(actor,"Pose",Read<string>(life,"Pose"));
         Set(actor,"Age",1.0);Set(actor,"Time",0.0);Set(actor,"Transition",-1);
         Set(pet,"seen",Read<int>(life,"Generation"));Set(pet,"blinkAt",2.4);
@@ -86,7 +90,7 @@ internal static partial class Probe {
                 Call(pet,"Outfit",id);
                 foreach(int size in new[]{40,100,125,140,250})
                 foreach(double dpi in id==0?new[]{1.0,1.25,1.5,2.0}:new[]{1.0})
-                foreach(string pose in new[]{"desk","stand","read","hand","nap","pillow","stretch","knees"}){
+                foreach(string pose in new[]{"desk","stand","read","hand","heart","nap","pillow","stretch","knees"}){
                     string words=size==40||size==125?"雨停了，猫还在檐下，我想把这本书的下一页念给你听":"安心一点了吗？我还在";
                     Sample(id,pose,size,dpi,words);scenes++;
                 }

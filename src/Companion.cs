@@ -14,6 +14,7 @@ internal sealed partial class Pet
     bool introPending,longPress,leaving,near,strokeRight;
 
     void SetupCompanion(){
+        life.Patted+=PatFeedback;
         life.WatchingChanged+=delegate{
             if(life.WatchSession&&!leaving)StopVoice();
             CancelReaction();ResetTouches();
@@ -46,7 +47,11 @@ internal sealed partial class Pet
             string input=pendingInput;pendingInput=null;
             int before=life.Generation;
             bool modeReply=input!=null&&life.ReactToReply(input,reply);
-            if(life.Generation!=before&&life.Pose=="hand")actor.HeartUntil=phase+1.55;
+            if(life.Generation!=before){
+                // Retire the previous overlay before arming the new hearts.
+                CancelReaction();ResetTouches();
+                if(life.Pose=="hand")actor.HeartUntil=phase+1.55;
+            }
             // A visible chat has already shown the mode confirmation.
             string shortText=modeReply&&chat.IsVisible&&!chat.IsQuick?"":(reply??"").Trim().Replace("\r","").Replace("\n"," ");
             var chars=new StringInfo(shortText);
@@ -128,7 +133,14 @@ internal sealed partial class Pet
         until=0;life.Pat();
         Dirty();
     }
+    void PatFeedback(){
+        if(closed||leaving||hidden||fullscreen||life.WatchSession||reactionPose!=null||
+            actor.Transition>=0||actor.Pose!=life.Pose)return;
+        if(life.Pose=="stand")StartReaction("hair");
+        else Acknowledge("rest");
+    }
     void CancelPressFeedback(){
+        seatTouch=null;
         CancelClicks();ResetStroke();
         longPress=false;
     }

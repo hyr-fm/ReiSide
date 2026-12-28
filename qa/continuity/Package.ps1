@@ -78,7 +78,7 @@ function Get-CompanionSourceFiles {
         $files+="art/chibi/q23$sheet.png"
     }
     foreach($cs in 'AppActivity','ChibiEyes','ChibiUniform','Display','PetPanels','PetPlacement','LocalVoice','VoiceData','VoiceOutput',
-        'Art','BookPage','Companion','CompanionName','DailyRhythm','DeskLids','DesktopSession','Interaction','TapReplies','Gallery','Gestures','OutfitChoice','Pet','Program','ReminderWindow','Requests','SheetData','SideModel','Verification','VideoSessions','WorkReminder'){
+        'Art','BookPage','Companion','CompanionName','DailyRhythm','DeskLids','DesktopSession','Interaction','TapReplies','Gallery','Gestures','OutfitChoice','Pet','Program','ReminderWindow','Requests','SheetData','SideModel','Verification','VideoActivity','VideoSessions','WorkReminder'){
         $files+="src/$cs.cs"
     }
     $files+='art/voice.sha256'
@@ -114,9 +114,9 @@ function Get-CompanionSourceFiles {
     }
     foreach($file in @(
         'README.md','Bake.ps1','BuildReview.ps1','BuildStage.ps1','Run.ps1','Package.ps1','CompareSize.ps1','SingleFile.cs',
-        'AppCategory.cs','Chibi.cs','Display.cs','Edges.cs','Icons.cs','Menus.cs','OutfitSwitch.cs','Reactions.cs','TapFlow.cs','VoiceClips.cs',
+        'Actions.cs','AppCategory.cs','Chibi.cs','Display.cs','Edges.cs','Icons.cs','Menus.cs','OutfitSwitch.cs','Reactions.cs','TapFlow.cs','VoiceClips.cs',
         'Cloth.cs','Desktop.cs','Experience.cs','Facing.cs','Fit.cs','Floor.cs','FloorBake.cs','HandsOn.cs','Memory.cs','Identity.cs','Migration.cs','Motion.cs','Path.cs',
-        'Poses.cs','Practice.cs','Proactive.cs','Probe.cs','QuickChat.cs','RadioFila.cs','RadioFila.ps1','Range.cs','Record.cs','Reminders.cs','Rhythm.cs','RigBake.cs','Seams.cs','Speech.cs','Stop.cs','Trip.cs','Video.cs','Wardrobe.cs',
+        'Poses.cs','Practice.cs','Proactive.cs','Probe.cs','QuickChat.cs','RadioFila.cs','RadioFila.ps1','Range.cs','Record.cs','Reminders.cs','Rhythm.cs','RigBake.cs','Seams.cs','Speech.cs','Stop.cs','Trip.cs','Video.cs','VideoDetection.cs','Wardrobe.cs',
         'Assemble.js','CheckNotes.js','CheckReview.js','Pack.js','PublishNotes.js','WebM.js','Report.html.in','Review.html.in'
     )){$files+="qa/continuity/$file"}
     $files

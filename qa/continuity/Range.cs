@@ -46,7 +46,7 @@ internal static partial class Probe {
                 Call(pet,"Outfit",outfit);
                 for(int size=40;size<=250;size++){
                     Call(pet,"Apply",size);
-                    foreach(var pose in new[]{"stand","stretch","hand","read","sleep","pillow","aside","tilt","desk","knees","wave","listen","drink","drawing","shy",
+                    foreach(var pose in new[]{"stand","stretch","hand","heart","read","sleep","pillow","aside","tilt","desk","knees","wave","listen","drink","drawing","shy",
                         "eat","smile","flowers","look","hair","offer","yawn"})
                     foreach(var text in new[]{"……我陪你。","雨停了，猫还在檐下。我想把这本书的下一页念给你听。","一二三四五六七八九十一二三四五六七八九十一二三四五六…"}){
                         RenderText(size,pose,text);

@@ -34,7 +34,7 @@ internal static partial class Probe {
         Check(memories.Any(t=>t.Contains("桂花乌龙"))&&memories.Contains(note),"lost or rewritten long-term memory");
         return store;
     }
-    static Dictionary<string,string> ReopenSettings(string root,double score,string version){
+    static Dictionary<string,string> ReopenSettings(string root,double score,Version old,bool enhanced){
         var cfg=(Dictionary<string,string>)ProfileCall("LoadFrom",root);
         var next=Make("Life",cfg);
         Check(Read<double>(next,"Affection")==score,"affection changed");
@@ -44,8 +44,9 @@ internal static partial class Probe {
         Init();
         var transient=Read<Dictionary<string,string>>(pet,"cfg");
         foreach(var pair in cfg)transient[pair.Key]=pair.Value;
-        Check((bool)Call(pet,"Flag","voiceOnExit")==(version!="2.1.9.0"&&version!="2.1.10.0"),"lost goodbye preference or default");
-        if(version=="2.1.8.0"||version=="2.1.9.0"||version=="2.1.10.0"){
+        Check((bool)Call(pet,"Flag","enhancedVideo")==enhanced,"lost enhanced video default or preference");
+        Check((bool)Call(pet,"Flag","voiceOnExit")==!(old.Minor==1&&old.Build>=9),"lost goodbye preference or default");
+        if(old.Minor==1&&old.Build>=8){
             Check(cfg["voiceSlot_欢迎回来"]=="2"&&cfg["voicePace"]=="2"&&
                 (bool)Call(pet,"Flag","appCategory")&&!(bool)Call(pet,"Flag","voiceOnLaunch")&&
                 !(bool)Call(pet,"Flag","localVoice"),"app and voice preferences changed");
@@ -63,8 +64,8 @@ internal static partial class Probe {
         string version=assembly.GetName().Version.ToString();
         var old=assembly.GetName().Version;
         bool supported=version=="2.0.0.0"||version=="2.0.1.0"||
-            (old.Major==2&&old.Minor==1&&old.Build>=1&&old.Build<=10&&old.Revision==0);
-        Check(supported&&AppName()=="ReiCompanion","use a production 2.0, 2.0.1 or 2.1.1 through 2.1.10 build");
+            (old.Major==2&&old.Minor==1&&old.Build>=1&&old.Build<=11&&old.Revision==0);
+        Check(supported&&AppName()=="ReiCompanion","use a production 2.0, 2.0.1 or 2.1.1 through 2.1.11 build");
         string root=Path.Combine(Environment.CurrentDirectory,"upgrade-"+Guid.NewGuid().ToString("N"));
         string profile=Path.Combine(root,AppName());
         var store=Make("ChatStore",Path.Combine(profile,"chat"));
@@ -81,11 +82,11 @@ internal static partial class Probe {
         var cfg=new Dictionary<string,string>{{"scale","140"},{"pass","0"},{"top","0"},{"outfit","4"},
             {"hoodDown","1"},{"talk","2"},{"Affection","33.5"},{"Remind","0"},{"WaterMinutes","75"},
             {"RestMinutes","55"},{"date_yesterday","20260605"}};
-        if(version=="2.1.8.0"||version=="2.1.9.0"||version=="2.1.10.0"){
+        if(old.Minor==1&&old.Build>=8){
             cfg["appCategory"]="1";cfg["localVoice"]="0";cfg["voiceOnLaunch"]="0";
             cfg["voicePace"]="2";cfg["voiceSlot_欢迎回来"]="2";
         }
-        if(version=="2.1.9.0"||version=="2.1.10.0")cfg["voiceOnExit"]="0";
+        if(old.Minor==1&&old.Build>=9)cfg["voiceOnExit"]="0";
         var before=Make("Life",cfg);Call(before,"Act","eat");Call(before,"Save",cfg);
         double score=Read<double>(before,"Affection");
         Check(score>33.5,"old interaction did not change affection");
@@ -97,7 +98,7 @@ internal static partial class Probe {
         assembly=current;
         Check(AppName()=="ReiCompanion","profile key changed");
         var restored=ReopenChat(root,met,transcript);
-        var handoff=ReopenSettings(root,score,version);
+        var handoff=ReopenSettings(root,score,old,true);
         string question="你还记得我喜欢什么吗？";
         string line=SendOffline(restored,question);
         Check(line.Contains("桂花乌龙"),"forgot taste");
@@ -107,13 +108,14 @@ internal static partial class Probe {
         Call(next,"Act","eat");Call(next,"Save",handoff);
         double updated=Read<double>(next,"Affection");
         Check(updated>score,"new interaction did not change affection");
+        handoff["enhancedVideo"]="0";
         ProfileCall("SaveTo",root,handoff);
         ReopenChat(root,met,transcript);
-        ReopenSettings(root,updated,version);
+        ReopenSettings(root,updated,old,false);
         Check(Directory.GetDirectories(root).Length==1&&Directory.GetFiles(root,"chat.json",SearchOption.AllDirectories).Length==1,
             "duplicate profile");
         Console.WriteLine("New build | "+line);
-        Console.WriteLine("Upgrade and reopen OK | chat, edited diary, nickname, preferences, memory, met date, affection, reminders, talk, daily flag, zoom, outfit, hood, pass and topmost");
+        Console.WriteLine("Upgrade and reopen OK | chat, edited diary, nickname, preferences, memory, met date, affection, reminders, talk, daily flag, zoom, outfit, hood, pass, topmost, enhanced video default and opt-out");
         Console.WriteLine("One fictional profile, isolated chat.json and settings.ini. No live AppData or registry changes.");
     }
 }

@@ -1,4 +1,4 @@
-﻿param([string]$Destination='dist-v2.1.11',[switch]$Playtest,[switch]$OriginalPng,[switch]$RequireAutoWatch)
+﻿param([string]$Destination='dist-v2.1.12',[switch]$Playtest,[switch]$OriginalPng,[switch]$RequireAutoWatch)
 $ErrorActionPreference='Stop'
 Set-Location -LiteralPath $PSScriptRoot
 $fx="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
@@ -96,7 +96,7 @@ if($mediaRefs.Count){
 }
 $files=Get-ChildItem -Path .\*.cs,.\src\*.cs | Select-Object -ExpandProperty FullName
 if($Playtest){$refs+='/define:PLAYTEST'}
-$exe=Join-Path $out $(if($Playtest){'绫波丽桌宠-2.1.11-测试.exe'}else{'绫波丽桌宠.exe'})
+$exe=Join-Path $out $(if($Playtest){'绫波丽桌宠-2.1.12-测试.exe'}else{'绫波丽桌宠.exe'})
 $stage=$null
 try {
   $sheets=foreach($name in $names){"$name.png"}

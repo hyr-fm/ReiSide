@@ -336,10 +336,10 @@ internal static class Shell
     // Keep profile, single-instance and startup identifiers independent of the display name.
 #if PLAYTEST
     internal const string AppName = "ReiCompanionPlaytest211";
-    internal const string Edition = CompanionName.Display + " · 2.1.11 测试";
+    internal const string Edition = CompanionName.Display + " · 2.1.12 测试";
 #else
     internal const string AppName = "ReiCompanion";
-    internal const string Edition = CompanionName.Display + " · 桌面陪伴 2.1.11";
+    internal const string Edition = CompanionName.Display + " · 桌面陪伴 2.1.12";
 #endif
     private static string Executable { get { return System.Windows.Forms.Application.ExecutablePath; } }
 

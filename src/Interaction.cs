@@ -77,19 +77,20 @@ internal sealed partial class Pet
         basePose=life.Pose;
         entryDuration=BridgeFrames(entryPose,pose)*BridgeStep;
         exitDuration=BridgeFrames(pose,basePose)*BridgeStep;
-        double height=pose=="hand"?194:Upright(pose)||Level(basePose)==2?180:
+        double height=pose=="hand"?Actor.HandHeight:Upright(pose)||Level(basePose)==2?180:
             actor.Art.Id==Wardrobe.Chibi?168:147;
         actor.GestureHeight=Math.Max(actor.SpeechClearance,height);
         reactionPose=pose;
         reactionGeneration=life.Generation;
         reactionLeft=ReactionDuration;
         reactionVersion++;
-        actor.HeartUntil=pose=="hand"?phase+reactionLeft-exitDuration:0;
     }
 
     void ReactionFrame(){
         double elapsedTime=ReactionDuration-reactionLeft;
         double remaining=reactionLeft-exitDuration;
+        // Start on the first painted frame, even after a delayed dispatcher tick.
+        actor.HeartUntil=reactionPose=="hand"&&remaining>0?phase+remaining:0;
         actor.Age=Math.Max(0,elapsedTime-entryDuration);
         actor.GestureRemaining=Math.Max(0,remaining);
         actor.Transition=-1;
@@ -107,6 +108,7 @@ internal sealed partial class Pet
     }
 
     void CancelReaction(){
+        seatTouch=null;
         if(chibiLine!=null){chibiLine.Abort();chibiLine=null;}
         if(reactionPose==null)return;
         reactionPose=null;
@@ -117,11 +119,12 @@ internal sealed partial class Pet
     }
 
     double eyeStart=double.NegativeInfinity,eyeLength;
-    string eyePose,contactPose;
+    string eyePose,contactPose,seatTouch;
+    bool turnOnNextTap;
     int tapVersion=-1,contactGeneration;
 
     void ResetTouches(){
-        tapVersion=-1;contactPose=eyePose=null;
+        tapVersion=-1;contactPose=eyePose=seatTouch=null;
         eyeStart=double.NegativeInfinity;
         ResetStroke();
     }
@@ -144,21 +147,46 @@ internal sealed partial class Pet
         return DeskLids.Blink(t*DeskLids.BlinkTime/eyeLength);
     }
 
+    bool SameTouch {
+        get{return tapVersion==life.BubbleVersion&&life.Bubble.Length!=0&&
+            contactGeneration==life.Generation&&contactPose==life.Pose;}
+    }
+    void ShowTouch(string pose){
+        if(pose=="rest"||pose=="glance")Acknowledge(pose);
+        else StartReaction(pose);
+    }
+    // A confirmed touch can land halfway through a normal sit or rise.
+    // Finish that movement, then show just the first response, without
+    // repeating its caption, sound or diary entry. Never queue a burst.
+    void ContinueSeatTouch(){
+        if(seatTouch==null)return;
+        if(!SameTouch||life.WatchSession||InputBlocked||drag){seatTouch=null;return;}
+        if(pressed||actor.Transition>=0)return;
+        string pose=seatTouch;
+        seatTouch=null;
+        ShowTouch(pose);
+    }
+
     // Only the visible reply and current activity group a run of taps.
-    // Never restart a gesture while its caption is still being advanced.
     void Tap(bool held){ApplyTap(held,held);}
     void ApplyTap(bool held,bool allowVoice){
         if(life.Suspended||leaving||closed||hidden||fullscreen)return;
-        bool first=held||tapVersion!=life.BubbleVersion||life.Bubble.Length==0||
-            contactGeneration!=life.Generation||contactPose!=life.Pose;
+        bool first=held||!SameTouch;
+        if(first){seatTouch=null;turnOnNextTap=false;}
         contactGeneration=life.Generation;contactPose=life.Pose;
         if(chibiLine!=null){chibiLine.Abort();chibiLine=null;}
         until=0;
         string pose=life.RespondToTap(held,first,allowVoice);
         tapVersion=life.BubbleVersion;
-        if(first&&pose!=null&&reactionPose==null&&actor.Transition<0&&!life.WatchSession){
-            if(pose=="rest"||pose=="glance")Acknowledge(pose);
-            else StartReaction(pose);
+        // A deliberate hold supersedes the standing glance or hair gesture.
+        // Repeated short taps still only advance the current caption.
+        if(pose=="hand"&&reactionPose!=null&&reactionPose!="hand")CancelReaction();
+        if((first||turnOnNextTap)&&pose!=null&&reactionPose==null&&!life.WatchSession){
+            // A light tap during a rise already gets an upright greeting.
+            // Turn only if tapped again once upright. A hold is explicit.
+            turnOnNextTap=actor.Transition>=0&&pose=="aside";
+            if(actor.Transition<0)ShowTouch(pose);
+            else if(!turnOnNextTap)seatTouch=pose;
         }
         // Paint on confirmation, even if more releases arrive in this frame.
         DisplaySpeech(life.Bubble);

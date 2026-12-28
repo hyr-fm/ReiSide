@@ -1,5 +1,5 @@
 ﻿param(
-    [string]$InputExe = (Join-Path $PSScriptRoot '..\..\dist-v2.1.11\绫波丽桌宠.exe'),
+    [string]$InputExe = (Join-Path $PSScriptRoot '..\..\dist-v2.1.12\绫波丽桌宠.exe'),
     [string]$Label = 'current',
     [switch]$Quick,
     [switch]$Overlay

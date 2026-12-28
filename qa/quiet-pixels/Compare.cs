@@ -187,7 +187,8 @@ internal static class Compare
             if(i<7)Require(Get<int>(life,"BubbleVersion")==first+1+i,"missing follow-up line");
             Paint();
             string expected=pose;
-            if(i==0||i>=8){
+            if(i==7&&pose=="stand")expected="hair";
+            else if(i==0||i>=8){
                 if(pose=="read")expected="listen";
                 if(pose=="drink")expected="offer";
                 if(pose=="stand")expected=i==10?"hand":"aside";

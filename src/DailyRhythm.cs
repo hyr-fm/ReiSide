@@ -90,11 +90,15 @@ internal sealed partial class Life
     }
     // Keep an object such as the cup under the pointer until a tap resolves.
     // The focus countdown, reminders and other clocks continue normally.
-    internal bool HoldAction;
+    internal bool HoldAction,WaitingForTap;
+    bool ActionInProgress { get { return temporary!=null||WaitingForTap||HoldAction; } }
     void AdvanceAction(double dt){
         if(temporary==null||HoldAction)return;
         actionLeft-=dt;
         if(actionLeft<=0){
+            // The first release is still a possible double-click. Pin only
+            // the last frame so ordinary taps do not extend the whole timer.
+            if(WaitingForTap){actionLeft=0;return;}
             temporary=null;
             // Let the restored pose settle before an overdue gesture.
             // A delayed dispatcher tick may cross both the end of the action
