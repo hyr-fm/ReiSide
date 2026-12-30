@@ -4,6 +4,9 @@
 
 **Windows 10 / 11（64 位）**　·　**.NET Framework 4.8**　·　**v2.1.12**
 
+> **个人使用永久免费，禁止商用。** 禁止倒卖、付费分发、捆绑销售、广告变现及未经许可的二次发布。
+> 如遇售卖，请向交易平台举报。相关权利人保留依法追究侵权者法律责任的权利。[查看完整许可](LICENSE)
+
 **[v2.1.12 Windows 便携包](https://github.com/hyr-fm/ReiSide/releases/download/v2.1.12/ReiSide-v2.1.12-Windows.zip)**　·　[全部版本](https://github.com/hyr-fm/ReiSide/releases)　·　[使用说明](使用说明.txt)　·　[更新指南](更新指南.txt)　·　[版本记录](CHANGELOG.md)　·　[提交改进](CONTRIBUTING.md)
 
 下载包中只有 **绫波丽桌宠.exe**、**使用说明.txt** 和 **更新指南.txt**。图片、动作和日语短句都已内置，单独移动 EXE 也能用。

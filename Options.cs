@@ -283,7 +283,8 @@ internal class Options : Window
         }
     }
 
-    private static void AddAboutPage(Panel page)
+    private readonly Expander licenseDetails = new Expander();
+    private void AddAboutPage(Panel page)
     {
         var header = new DockPanel();
         Section(page).Children.Add(header);
@@ -307,11 +308,28 @@ internal class Options : Window
             credits.Children.Add(names);
         }
         var terms = Section(page);
-        terms.Children.Add(Text("非官方同人作品", Ink, 16, true));
-        var notice = Text("可免费自用、修改并向原项目提交改进。禁止商用，未经许可请勿另行发布。角色及原作权利归相应权利人。", Muted, 13);
+        terms.Children.Add(Text("个人使用永久免费，禁止商用", Warn, 16, true));
+        var notice = Text("可自行修改并向原项目提交改进。未经许可请勿另行发布。\n" +
+            "禁止倒卖、付费分发、捆绑销售和广告变现。\n" +
+            "如遇售卖，请向交易平台举报。\n" +
+            "发生侵权时，相关权利人保留依法追究法律责任的权利。\n" +
+            "非官方同人作品。角色、原作和配音等权利归各权利人。", Muted, 13);
         notice.LineHeight = 21;
         notice.Margin = new Thickness(0, 6, 0, 0);
         terms.Children.Add(notice);
+        using (var reader = new System.IO.StreamReader(typeof(Options).Assembly.GetManifestResourceStream("LICENSE")))
+        {
+            var fullText = Text(reader.ReadToEnd().Trim(), Ink, 13);
+            fullText.LineHeight = 21;
+            fullText.Margin = new Thickness(0, 8, 0, 0);
+            licenseDetails.Header = "查看完整许可";
+            licenseDetails.Foreground = Accent;
+            licenseDetails.FontSize = 14;
+            licenseDetails.Margin = new Thickness(0, 10, 0, 0);
+            licenseDetails.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            licenseDetails.Content = fullText;
+            terms.Children.Add(licenseDetails);
+        }
     }
 
     void Page(int index){
@@ -332,6 +350,16 @@ internal class Options : Window
             tabs[i].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));UpdateLayout();
             if(scroll.Content!=pages[i])throw new Exception("settings page");
             Verification.Capture((FrameworkElement)Content,"settings"+i+".png");
+            if(Titles[i]=="关于"){
+                licenseDetails.IsExpanded=true;
+                UpdateLayout();
+                var fullText=licenseDetails.Content as TextBlock;
+                if(fullText==null || !fullText.IsVisible || fullText.ActualWidth<=0 ||
+                   !fullText.Text.Contains("六、侵权与法律责任") || !fullText.Text.Contains("依法追究法律责任"))
+                    throw new Exception("Missing license in About");
+                licenseDetails.IsExpanded=false;
+                UpdateLayout();
+            }
             if(i==0){
                 var original=OutfitChoice.Read(settings);
                 if(outfit.SelectedItem!=original)throw new Exception("settings outfit");

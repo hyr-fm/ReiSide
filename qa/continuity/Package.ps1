@@ -5,6 +5,7 @@ param(
     [Parameter(ParameterSetName='Full')][string]$ReleaseFolder=(Join-Path $PSScriptRoot '..\..\release-v2.0.1'),
     [Parameter(ParameterSetName='Build',Mandatory=$true)]
     [ValidatePattern('^v[0-9]+\.[0-9]+\.[0-9]+$')][string]$BuildTag,
+    [Parameter(ParameterSetName='Build')][switch]$NotesOnly,
     [string]$ArchiveFolder=(Join-Path $PSScriptRoot '..\..')
 )
 $ErrorActionPreference='Stop'
@@ -18,13 +19,67 @@ $win=Join-Path $out "ReiSide-$tag-Windows.zip"
 $source=Join-Path $out "ReiSide-$tag-Source.zip"
 if(Test-Path -LiteralPath $win){throw "Archive already exists: $win"}
 if($BuildTag){
-    $buildDir='local-build\'+[guid]::NewGuid().ToString('N')
-    & (Join-Path $root 'build.ps1') -Destination $buildDir -RequireAutoWatch
-    $edition=Join-Path $root $buildDir
+    # The notice above the download is also the first paragraph of both release notes.
+    $readme=[IO.File]::ReadAllText((Join-Path $root 'README.md'))
+    $license=[IO.File]::ReadAllText((Join-Path $root 'LICENSE')).Trim()
+    $guide=[IO.File]::ReadAllText((Join-Path $root '使用说明.txt'))
+    $notice=[regex]::Match($readme,'(?m)^> \*\*个人使用永久免费，禁止商用。\*\*[^\r\n]*(?:\r?\n> [^\r\n]*)*')
+    $download="/releases/download/$tag/ReiSide-$tag-Windows.zip"
+    if(!$license.Contains('六、侵权与法律责任') -or !$license.Contains('依法追究法律责任')){
+        throw 'LICENSE 缺少侵权与法律责任条款。'
+    }
+    if(!$notice.Success -or !$notice.Value.Contains('[查看完整许可](LICENSE)') -or
+       $readme.IndexOf($download) -lt ($notice.Index+$notice.Length)){
+        throw 'README 下载链接前缺少完整的非商业使用提示，或版本链接不匹配。'
+    }
+    foreach($phrase in '禁止商用','倒卖','付费分发','捆绑销售','广告变现','依法追究'){
+        if(!$guide.Contains($phrase) -or !$notice.Value.Contains($phrase)){
+            throw "README 或使用说明缺少许可提示：$phrase"
+        }
+    }
+    $changes=[IO.File]::ReadAllText((Join-Path $root 'CHANGELOG.md'))
+    $section=[regex]::Match($changes,'(?ms)^## '+[regex]::Escape($tag)+'\r?\n(.+?)(?=^## |\z)')
+    if(!$section.Success){throw "Missing CHANGELOG.md entry for $tag"}
+    $notes=@{}
+    $homepages=@{}
+    foreach($platform in 'GitHub','Gitee'){
+        $hostName=$platform.ToLowerInvariant()+'.com'
+        $project="https://$hostName/hyr-fm/ReiSide"
+        $homepage=$readme -replace 'https://(?:github|gitee)\.com/hyr-fm', "https://$hostName/hyr-fm"
+        if($platform -eq 'Gitee'){
+            $homepage=$homepage.Replace('/releases/latest)','/releases)').Replace('打开[最新版本]','打开[发行版]')
+            $homepage=$homepage.Replace('开发者可选择 **Source code**。','直接使用桌宠无需下载源码。')
+        }
+        if(!$homepage.Contains($project+$download)){throw "Wrong $platform download link."}
+        $homepages[$platform]=$homepage
+        $header=$notice.Value.Replace('](LICENSE)',"]($project/blob/main/LICENSE)")
+        $body=$section.Groups[1].Value.Trim() -replace 'https://(?:github|gitee)\.com/hyr-fm', "https://$hostName/hyr-fm"
+        $notes[$platform]=$header+"`n`n"+$body+"`n"
+        if(Test-Path -LiteralPath (Join-Path $out $platform)){throw "Output already exists: $out\$platform"}
+    }
+    $workflowNotes=Join-Path $out "ReiSide-$tag.md"
+    if(Test-Path -LiteralPath $workflowNotes){throw "Already exists: $workflowNotes"}
+    if(!$NotesOnly){
+        $buildDir='local-build\'+[guid]::NewGuid().ToString('N')
+        & (Join-Path $root 'build.ps1') -Destination $buildDir -RequireAutoWatch
+        $edition=Join-Path $root $buildDir
+    }
 }else{
     if(Test-Path -LiteralPath $source){throw "Archive already exists: $source"}
     $edition=(Resolve-Path -LiteralPath $ReleaseFolder).Path
 }
+function Write-ReleaseMaterials {
+    foreach($platform in 'GitHub','Gitee'){
+        $folder=Join-Path $out $platform
+        $null=New-Item -Path $folder -ItemType Directory -ErrorAction Stop
+        [IO.File]::WriteAllText((Join-Path $folder 'README.md'),$homepages[$platform])
+        [IO.File]::WriteAllText((Join-Path $folder '发行说明.txt'),$notes[$platform],[Text.UTF8Encoding]::new($true))
+        if(!$NotesOnly){[IO.File]::Copy($win,(Join-Path $folder ([IO.Path]::GetFileName($win))))}
+    }
+    # release.yml reads this exact file for the GitHub tag.
+    [IO.File]::WriteAllText($workflowNotes,$notes.GitHub)
+}
+if($NotesOnly){Write-ReleaseMaterials; return}
 $program='绫波丽桌宠.exe'
 # Full mode can also verify the original 2.0.1 package and its hash-bound reports.
 if(!$BuildTag -and !(Test-Path -LiteralPath (Join-Path $edition $program))){$program='凌波丽桌宠.exe'}
@@ -42,16 +97,11 @@ if($BuildTag){
         if(!$text.Split([char]10)[0].TrimEnd().EndsWith($tag)){throw "Wrong version in $doc"}
         if($doc -eq '使用说明.txt'){
             $credits=[IO.File]::ReadAllText((Join-Path $root 'CREDITS.txt')).Trim()
-            $license=[IO.File]::ReadAllText((Join-Path $root 'LICENSE')).Trim()
             if(!$credits -or !$license){throw 'Missing credits or license.'}
             $text=$text.TrimEnd()+"`n`n制作与贡献`n$credits`n`n$license`n"
         }
         [IO.File]::WriteAllText((Join-Path $edition $doc),($text -replace '\r?\n',"`r`n"),[Text.UTF8Encoding]::new($true))
     }
-    $changes=[IO.File]::ReadAllText((Join-Path $root 'CHANGELOG.md'))
-    $section=[regex]::Match($changes,'(?ms)^## '+[regex]::Escape($tag)+'\r?\n(.+?)(?=^## |\z)')
-    if(!$section.Success){throw "Missing CHANGELOG.md entry for $tag"}
-    [IO.File]::WriteAllText((Join-Path $out "ReiSide-$tag.md"),$section.Groups[1].Value.Trim())
 }else{
     $share=@($program,'使用说明.txt','五套换装.png','互动预览.png')+$notices
     $hash=(Get-FileHash -Algorithm SHA256 -LiteralPath $binary).Hash.ToLowerInvariant()
@@ -150,4 +200,4 @@ function New-CompanionArchive([string]$Base,[string[]]$Files,[string]$Destinatio
     [PSCustomObject]@{Name=[IO.Path]::GetFileName($Destination);Count=$Files.Count;Bytes=(Get-Item -LiteralPath $Destination).Length;Sha256=(Get-FileHash -LiteralPath $Destination).Hash}
 }
 New-CompanionArchive $edition $share $win
-if(!$BuildTag){New-CompanionArchive $root (Get-CompanionSourceFiles) $source}
+if($BuildTag){Write-ReleaseMaterials}else{New-CompanionArchive $root (Get-CompanionSourceFiles) $source}

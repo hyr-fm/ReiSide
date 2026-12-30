@@ -102,6 +102,10 @@
 
 打包与资料边界
   在新的输出目录执行 .\qa\continuity\Package.ps1 -BuildTag v2.1.12 -ArchiveFolder .\archives\v2.1.12
+  脚本从 README 下载入口提取禁商用提示并置于发行说明开头，同时校验 LICENSE、使用说明和「关于」页。
+  输出目录下 GitHub 和 Gitee 各有本站 README.md、发行说明.txt 和同一份 Windows ZIP。按平台选用，切勿混用链接。
+  GitHub 标签工作流读取输出根目录的版本说明，Gitee 发布时粘贴 Gitee 文件夹内的发行说明全文。
+  只预览文案可在上方命令末尾加 -NotesOnly，并使用全新的输出目录。不会编译、打包或上传。
   Windows ZIP 只包含绫波丽桌宠.exe、使用说明.txt 和更新指南.txt。打包时自动将署名与许可全文附在使用说明末尾。
   预览图与历史变更记录保留在源码中。不要分发设置、密钥、聊天档案、自定义录音、测试目录或个人参考图。
   CREDITS.txt 随程序嵌入，在「设置 → 关于」中显示。2.0.1 的轮廓、颜色、关节和动作调整见校准工具及源码。

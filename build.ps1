@@ -125,6 +125,7 @@ try {
   }
   $assets+="/resource:$bank,voice.bank"
   $assets+='/resource:CREDITS.txt,CREDITS.txt'
+  $assets+='/resource:LICENSE,LICENSE'
   $assets+='/resource:art\rei.ico,rei.ico'
   & "$fx\csc.exe" /nologo /target:winexe /platform:anycpu /codepage:65001 /optimize+ /win32icon:art\rei.ico "/out:$exe" @refs @assets @files
   if($LASTEXITCODE){throw 'C# build failed'}

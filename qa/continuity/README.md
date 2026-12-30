@@ -239,7 +239,9 @@ node .\qa\continuity\CheckNotes.js dist-v2.0.1 qa/continuity/current/notes
 
 标签构建模式要求自动陪看可用，优先使用 Windows SDK，或回退到本机 Windows 媒体元数据。脚本检查 EXE 与两份说明的版本，在隔离目录运行包含 33 个内置语音文件检查的自测，再逐项核对 ZIP 内的文件和 SHA-256。
 
-Windows ZIP 根目录只放 `绫波丽桌宠.exe`、`使用说明.txt` 和 `更新指南.txt`。署名与许可全文会附在使用说明末尾。预览图、完整更新记录和测试文件留在源码中。GitHub 依据标签提供源码，发布文案取自 CHANGELOG 对应章节。请使用新目录复核。
+Windows ZIP 根目录只放 `绫波丽桌宠.exe`、`使用说明.txt` 和 `更新指南.txt`。署名与许可全文会附在使用说明末尾。预览图、完整更新记录和测试文件留在源码中。GitHub 依据标签提供源码，发布文案以 README 下载入口的非商业声明开头，随后附上 CHANGELOG 对应章节。请使用新目录复核。
+
+分别检查 GitHub 与 Gitee 子目录中的首页、许可链接及发行说明。两份 Windows ZIP 应与根目录的 ZIP 摘要一致。「设置 → 关于」应能在离线状态下展开内嵌的许可全文。使用 -NotesOnly 可单独预览两站文案，此模式不生成或验证 EXE 和 ZIP。
 
 ```powershell
 .\qa\continuity\Package.ps1 -BuildTag v2.1.12 -ArchiveFolder .\archives\v2.1.12
